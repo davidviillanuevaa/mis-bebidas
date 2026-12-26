@@ -90,3 +90,11 @@ test('clasificar: empates comparten puesto y los datos de otro mes no cuentan', 
   const l = clasificar([m('A', 3, '2027-03-04'), m('B', 9, '2027-02-27'), m('C', 3, '2027-03-02'), { id: 'D', apodo: 'D', totales: null }], 'mes', '2027-03-04');
   assert.deepEqual(l.map((x) => [x.apodo, x.valor, x.puesto]), [['A', 3, 1], ['C', 3, 1], ['B', 0, 3], ['D', 0, 3]]);
 });
+test('precios con décimas de céntimo: 20 cigarros son 6,50 €', () => {
+  const p = C.leerPrecio('0,325').valor; assert.equal(p, 32.5); assert.equal(C.precioTxt(p), '0,325'); assert.equal(C.precioTxt(300), '3,00');
+  assert.equal(C.totales([r('2027-01-01', { cantidad: 20, precio: p })]).centimos, 650);
+});
+test('una copia antigua recupera las bebidas de serie nuevas', () => {
+  const c = leerCopia(JSON.stringify(crearCopia({ registros: [], bebidas: DE_SERIE.slice(0, 6), ajustes: {} })));
+  assert.deepEqual(c.bebidas, DE_SERIE); assert.equal(c.bebidas.at(-1).aparte, true);
+});

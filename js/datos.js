@@ -1,3 +1,4 @@
+// Los precios van en céntimos (con décimas). «aparte»: suma al gasto pero no cuenta como bebida.
 // Guardado en el móvil (IndexedDB). Reglas para no perder nunca un registro:
 //  - Las migraciones solo AÑADEN (nunca deleteObjectStore ni deleteDatabase).
 //  - El service worker no toca esta base de datos.
@@ -5,17 +6,25 @@
 import { esFecha, esHora } from './fechas.js';
 
 const NOMBRE = 'penultima';
-const VERSION = 1;
+const VERSION = 2;
 let abierta = null;
 
 export const DE_SERIE = [
-  { id: 'cana', nombre: 'Caña', icono: 'cana', color: 'ambar' },
-  { id: 'tercio', nombre: 'Tercio', icono: 'tercio', color: 'lima' },
-  { id: 'vino', nombre: 'Copa de vino', icono: 'vino', color: 'rosa' },
-  { id: 'cubata', nombre: 'Cubata', icono: 'cubata', color: 'cian' },
-  { id: 'chupito', nombre: 'Chupito', icono: 'chupito', color: 'violeta' },
-  { id: 'jager', nombre: 'Jägerbomb', icono: 'bomba', color: 'naranja' },
-].map((b, i) => ({ ...b, orden: i, precio: null, precios: {}, borrada: false }));
+  { id: 'cana', nombre: 'Caña', icono: 'cana', color: 'ambar', precio: 300 },
+  { id: 'tercio', nombre: 'Tercio', icono: 'tercio', color: 'lima', precio: 300 },
+  { id: 'vino', nombre: 'Copa de vino', icono: 'vino', color: 'rosa', precio: 300 },
+  { id: 'cubata', nombre: 'Cubata', icono: 'cubata', color: 'cian', precio: 700 },
+  { id: 'chupito', nombre: 'Chupito', icono: 'chupito', color: 'violeta', precio: 200 },
+  { id: 'jager', nombre: 'Jägerbomb', icono: 'bomba', color: 'naranja', precio: 800 },
+  { id: 'previa', nombre: 'Copa de previa', icono: 'plastico', color: 'menta', precio: 0 },
+  { id: 'cigarro', nombre: 'Cigarro', icono: 'cigarro', color: 'crema', precio: 32.5, aparte: true }, // cajetilla de 20 a 6,50 €
+].map((b, i) => ({ ...b, orden: i, precios: {}, borrada: false }));
+
+// Bebidas de serie que no están (ni borradas), colocadas al final
+function faltan(tengo) {
+  const ultimo = Math.max(-1, ...tengo.map((b) => b.orden));
+  return DE_SERIE.filter((d) => !tengo.some((b) => b.id === d.id)).map((d, i) => ({ ...d, orden: ultimo + 1 + i }));
+}
 
 function abrir() {
   if (abierta) return abierta;
@@ -29,7 +38,17 @@ function abrir() {
         DE_SERIE.forEach((x) => b.put(x));
         db.createObjectStore('ajustes', { keyPath: 'clave' });
       }
-      // Próximas versiones: if (ev.oldVersion < 2) { …solo añadir… }
+      if (ev.oldVersion === 1) { // v2: precios de serie donde no había, y las bebidas de serie nuevas
+        const b = pet.transaction.objectStore('bebidas'), q = b.getAll();
+        q.onsuccess = () => {
+          for (const x of q.result) {
+            const s = DE_SERIE.find((d) => d.id === x.id);
+            if (s && x.precio == null) b.put({ ...x, precio: s.precio });
+          }
+          faltan(q.result).forEach((x) => b.put(x));
+        };
+      }
+      // Próximas versiones: if (ev.oldVersion < 3) { …solo añadir… }
     };
     pet.onsuccess = () => {
       const db = pet.result;
@@ -89,7 +108,7 @@ export const crearCopia = ({ registros, bebidas, ajustes }) => ({
 });
 
 const texto = (v, max = 60) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const centimos = (v) => (Number.isInteger(v) && v >= 0 && v <= 999999 ? v : null);
+const centimos = (v) => (Number.isFinite(v) && v >= 0 && v <= 999999 ? Math.round(v * 10) / 10 : null);
 const limite = (v) => (Number.isInteger(v) && v > 0 && v <= 9999 ? v : null);
 
 export function leerCopia(txt) {
@@ -101,8 +120,9 @@ export function leerCopia(txt) {
     if (!texto(b?.id) || !texto(b?.nombre)) throw new Error('La copia está dañada: hay una bebida sin nombre.');
     const precios = {};
     for (const [k, v] of Object.entries(b.precios || {})) if (centimos(v) != null) precios[k] = v;
-    return { id: texto(b.id), nombre: texto(b.nombre, 24), icono: texto(b.icono), color: texto(b.color), orden: Number.isFinite(b.orden) ? b.orden : i, precio: centimos(b.precio), precios, borrada: !!b.borrada };
+    return { id: texto(b.id), nombre: texto(b.nombre, 24), icono: texto(b.icono), color: texto(b.color), orden: Number.isFinite(b.orden) ? b.orden : i, precio: centimos(b.precio), precios, borrada: !!b.borrada, ...(b.aparte === true ? { aparte: true } : {}) };
   });
+  bebidas.push(...faltan(bebidas)); // copias de antes de que existieran
   const ids = new Set(bebidas.map((b) => b.id));
   const registros = c.registros.map((r, i) => {
     if (!texto(r?.id) || !ids.has(r.bebida) || !esFecha(r.noche) || !esHora(r.hora) || !(Number.isInteger(r.cantidad) && r.cantidad > 0 && r.cantidad <= 99)) {

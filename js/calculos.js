@@ -108,8 +108,10 @@ export const tocaCopia = (hoy, ultima, primera, pospuesta) =>
 export function leerPrecio(txt) {
   const t = String(txt ?? '').trim().replace(/\s|€/g, '').replace(',', '.');
   if (t === '') return { ok: true, valor: null };
-  if (!/^\d{1,4}(\.\d{1,2})?$/.test(t)) return { ok: false };
-  return { ok: true, valor: Math.round(parseFloat(t) * 100) };
+  if (!/^\d{1,4}(\.\d{1,3})?$/.test(t)) return { ok: false };
+  return { ok: true, valor: Math.round(parseFloat(t) * 1000) / 10 }; // céntimos, con décimas: un cigarro son 32,5
 }
 export const euros = (c) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(c / 100);
-export const precioTxt = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
+// Precio de una unidad: enseña la décima de céntimo si la hay (0,325 €)
+export const eurosUd = (c) => (c === 0 ? '0 €' : Number.isInteger(c) ? euros(c) : `${precioTxt(c)} €`);
+export const precioTxt = (c) => (c == null ? '' : (c / 100).toFixed(Number.isInteger(c) ? 2 : 3).replace('.', ','));

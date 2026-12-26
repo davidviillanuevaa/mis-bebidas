@@ -1,7 +1,7 @@
 // Guarda los archivos de la app para funcionar sin conexión.
 // No toca IndexedDB: tus registros no pasan por aquí.
 // VERSION la escribe "node herramientas/version.mjs" a partir del contenido.
-const VERSION = '2e10c143';
+const VERSION = '73341631';
 const PREFIJO = 'penultima-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [

@@ -26,6 +26,14 @@ const S = {
 
 // ---------- consultas ----------
 const bebida = (id) => S.bebidas.find((b) => b.id === id) || { id, nombre: '¿?', icono: 'cubata', color: 'ambar', precios: {} };
+// Lo que cuenta como beber: fuera los cigarros, que solo suman al gasto.
+const aparte = (r) => !!bebida(r.bebida).aparte;
+const bebido = (regs) => regs.filter((r) => !aparte(r));
+const cigarros = (regs) => regs.filter(aparte).reduce((s, r) => s + r.cantidad, 0);
+const cuentaTxt = (regs) => {
+  const n = C.totales(bebido(regs)).unidades, c = cigarros(regs);
+  return [n || !c ? bebidasTxt(n) : '', c ? plural(c, 'cigarro', 'cigarros') : ''].filter(Boolean).join(' y ');
+};
 const activas = () => S.bebidas.filter((b) => !b.borrada).sort((a, b) => a.orden - b.orden);
 const deNoche = (n) => C.ordenar(S.registros.filter((r) => r.noche === n));
 const inicio = () => C.inicioCuenta(S.registros, S.hoy, S.ajustes.instalada);
@@ -38,7 +46,7 @@ function contexto(noche) {
 }
 const limiteDe = (tipo, f = S.hoy) => {
   const { desde, hasta } = F.periodo(tipo, f);
-  return C.estadoLimite(C.totales(C.entre(S.registros, desde, hasta)).unidades, tipo === 'semana' ? S.ajustes.limiteSemana : S.ajustes.limiteMes);
+  return C.estadoLimite(C.totales(bebido(C.entre(S.registros, desde, hasta))).unidades, tipo === 'semana' ? S.ajustes.limiteSemana : S.ajustes.limiteMes);
 };
 const pruebas = () => S.registros.filter((r) => r.noche < F.INICIO_2027);
 
@@ -117,7 +125,7 @@ function cerrarAviso() { clearTimeout(relojAviso); $('#aviso').className = ''; a
 
 let relojLogro;
 async function revisarLogros(callado = false) {
-  const res = evaluar(S.registros, inicio());
+  const res = evaluar(bebido(S.registros), inicio());
   const ganados = TODOS.filter((l) => res.get(l.id).fecha).map((l) => l.id);
   const vistos = S.ajustes.logrosVistos || [];
   const nuevos = ganados.filter((id) => !vistos.includes(id));
@@ -180,8 +188,8 @@ function vistaBarra() {
       <div id="limites"></div><section class="ticket" id="ticket"></section>`;
     v.dataset.v = 'barra'; v.dataset.firma = firma;
   }
-  const regs = deNoche(S.hoy), tot = C.totales(regs), ctx = contexto(S.hoy);
-  $('#noche').innerHTML = `<span class="n-fecha">Noche del ${F.largo(S.hoy)}</span><span class="n-num" aria-label="${bebidasTxt(tot.unidades)} esta noche">${tot.unidades}</span>`;
+  const regs = deNoche(S.hoy), tot = C.totales(regs), vasos = C.totales(bebido(regs)).unidades, ctx = contexto(S.hoy);
+  $('#noche').innerHTML = `<span class="n-fecha">Noche del ${F.largo(S.hoy)}</span><span class="n-num" aria-label="${bebidasTxt(vasos)} esta noche">${vasos}</span>`;
   $('#notas').innerHTML = avisosBarra();
   $('#contexto').innerHTML = `<button class="ctx" data-a="hoja" data-hoja="contexto">
     <span class="${ctx.sitio ? 'puesto' : ''}">${icono('sitio')}<em>${esc(ctx.sitio || '¿Dónde?')}</em></span>
@@ -190,13 +198,13 @@ function vistaBarra() {
     const el = $(`.cartel[data-id="${CSS.escape(b.id)}"]`, v);
     const n = regs.filter((r) => r.bebida === b.id).reduce((s, r) => s + r.cantidad, 0), p = precioDe(b, ctx.sitio);
     $('.c-num', el).textContent = n || '';
-    $('.c-pre', el).textContent = p == null ? '' : C.euros(p);
+    $('.c-pre', el).textContent = p == null ? '' : C.eurosUd(p);
     el.classList.toggle('on', n > 0);
-    el.setAttribute('aria-label', `Apuntar ${b.nombre}${p == null ? '' : `, ${C.euros(p)}`}. Esta noche: ${n}`);
+    el.setAttribute('aria-label', `Apuntar ${b.nombre}${p == null ? '' : `, ${C.eurosUd(p)}`}. Esta noche: ${n}`);
   }
   $('#limites').innerHTML = limites(S.hoy) || (S.registros.length ? '<button class="enlace" data-a="hoja" data-hoja="limites">Poner un límite semanal o mensual</button>' : '');
   $('#ticket').innerHTML = `<h2>La cuenta de esta noche</h2>${regs.length
-    ? `<ul>${[...regs].reverse().map(lineaRegistro).join('')}</ul><p class="t-total"><span>${bebidasTxt(tot.unidades)}</span><b>${tot.centimos ? C.euros(tot.centimos) : ''}</b></p>`
+    ? `<ul>${[...regs].reverse().map(lineaRegistro).join('')}</ul><p class="t-total"><span>${cuentaTxt(regs)}</span><b>${tot.centimos ? C.euros(tot.centimos) : ''}</b></p>`
     : '<p class="vacio">Nada todavía. Toca un cartel y queda apuntado con la hora.</p>'}
     <button class="enlace" data-a="hoja-dia" data-noche="${F.sumarDias(S.hoy, -1)}">¿Se te olvidó algo anoche?</button>`;
 }
@@ -204,8 +212,8 @@ function vistaBarra() {
 // ---------- vista: calendario ----------
 function vistaCalendario() {
   S.mes ||= `${S.hoy.slice(0, 7)}-01`;
-  const { desde, hasta } = F.periodo('mes', S.mes), n = C.porNoche(S.registros), ini = inicio();
-  const tot = C.totales(C.entre(S.registros, desde, hasta));
+  const { desde, hasta } = F.periodo('mes', S.mes), n = C.porNoche(bebido(S.registros)), ini = inicio();
+  const delMes = C.entre(S.registros, desde, hasta), tot = C.totales(delMes);
   let celdas = '';
   for (let f = F.lunesDe(desde); f < desde; f = F.sumarDias(f, 1)) celdas += '<span></span>';
   for (let f = desde; f <= hasta; f = F.sumarDias(f, 1)) {
@@ -218,7 +226,7 @@ function vistaCalendario() {
     <div class="nav-per"><button data-a="mes" data-n="-1" aria-label="Mes anterior">${icono('izq')}</button><h2 aria-live="polite">${mayus(F.mesAnio(S.mes))}</h2><button data-a="mes" data-n="1" aria-label="Mes siguiente" ${esteMes ? 'disabled' : ''}>${icono('der')}</button></div>
     <div class="cal"><div class="dias-sem" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span>${d}</span>`).join('')}</div><div class="dias">${celdas}</div></div>
     <div class="leyenda"><span>Bebidas por noche</span>${C.NIVELES.map((t, i) => `<span><i class="dia n${i}${i ? '' : ' seco'}"></i>${t}</span>`).join('')}</div>
-    <p class="cal-tot"><b>${bebidasTxt(tot.unidades)}</b>${tot.centimos ? ` y <b>${C.euros(tot.centimos)}</b>` : ''} en ${F.mesAnio(S.mes).split(' ')[0]}</p>
+    <p class="cal-tot"><b>${cuentaTxt(delMes)}</b>${tot.centimos ? ` y <b>${C.euros(tot.centimos)}</b>` : ''} en ${F.mesAnio(S.mes).split(' ')[0]}</p>
     <p class="pie-nota">Toca un día para verlo, corregirlo o añadir algo. Lo de antes de las 6:00 está en la noche anterior.</p>`;
 }
 
@@ -254,14 +262,15 @@ function listaRanking(regs) {
 }
 function vistaResumen() {
   S.fecha ||= S.hoy;
-  const { desde, hasta } = F.periodo(S.tipo, S.fecha), regs = C.entre(S.registros, desde, hasta), t = C.totales(regs);
-  const ini = inicio(), r = C.rachas(S.registros, ini, S.hoy, desde, hasta), actual = S.hoy <= hasta;
+  const { desde, hasta } = F.periodo(S.tipo, S.fecha), todo = C.entre(S.registros, desde, hasta), regs = bebido(todo), t = { ...C.totales(todo), unidades: C.totales(regs).unidades }, humo = cigarros(todo);
+  const ini = inicio(), r = C.rachas(bebido(S.registros), ini, S.hoy, desde, hasta), actual = S.hoy <= hasta;
   $('#vista').innerHTML = `<header class="cab"><h1>Resumen</h1></header>
     <div class="segmentos" role="group" aria-label="Periodo">${[['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([k, n]) => `<button data-a="tipo" data-k="${k}" aria-pressed="${S.tipo === k}">${n}</button>`).join('')}</div>
     <div class="nav-per"><button data-a="periodo" data-n="-1" aria-label="Anterior">${icono('izq')}</button><h2 aria-live="polite">${mayus(F.tituloPeriodo(S.tipo, S.fecha))}</h2><button data-a="periodo" data-n="1" aria-label="Siguiente" ${actual ? 'disabled' : ''}>${icono('der')}</button></div>
     <section class="cifras"><div class="grande"><b>${t.unidades}</b><span>${t.unidades === 1 ? 'bebida' : 'bebidas'}</span></div>
       <div><b>${C.euros(t.centimos)}</b><span>${t.sinPrecio ? `gastado, ${t.sinPrecio} sin precio` : 'gastado'}</span></div>
-      <div><b>${r.cerrados ? r.secos : '–'}</b><span>${r.cerrados ? `de ${plural(r.cerrados, 'día', 'días')} sin beber` : 'días sin beber'}</span></div></section>
+      <div><b>${r.cerrados ? r.secos : '–'}</b><span>${r.cerrados ? `de ${plural(r.cerrados, 'día', 'días')} sin beber` : 'días sin beber'}</span></div>
+      ${humo ? `<div><b>${humo}</b><span>${humo === 1 ? 'cigarro' : 'cigarros'}, ${C.euros(C.totales(todo.filter(aparte)).centimos)}</span></div>` : ''}</section>
     ${grafico(regs, S.tipo, desde, hasta)}
     ${S.tipo !== 'anio' ? barraLimite(S.tipo, S.fecha) || '<button class="enlace" data-a="hoja" data-hoja="limites">Poner un límite</button>' : ''}
     <section class="panel"><h2>Racha sin beber</h2><div class="rachas"><div><b>${r.actual}</b><span>racha actual</span></div><div><b>${r.mejor}</b><span>mejor racha</span></div></div>
@@ -272,7 +281,7 @@ function vistaResumen() {
 // ---------- vista: logros ----------
 const ICONO_LOGRO = { cana: 'cana', tercio: 'tercio', vino: 'vino', cubata: 'cubata', chupito: 'chupito', jager: 'bomba', carta: 'carta', ruta: 'sitio', mapa: 'sitio', casa: 'casa', panda: 'gente', uyc: 'gente', meses: 'meses' };
 function vistaLogros() {
-  const ini = inicio(), res = evaluar(S.registros, ini), ganados = TODOS.filter((l) => res.get(l.id).fecha).length;
+  const ini = inicio(), res = evaluar(bebido(S.registros), ini), ganados = TODOS.filter((l) => res.get(l.id).fecha).length;
   const cerca = TODOS.filter((l) => !res.get(l.id).fecha && res.get(l.id).valor).sort((a, b) => res.get(b.id).valor / b.meta - res.get(a.id).valor / a.meta)[0];
   $('#vista').innerHTML = `<header class="cab"><h1>Logros</h1><span class="cuenta"><b>${ganados}</b> de ${TODOS.length}</span></header>
     ${cerca ? `<p class="cerca">El más cercano: <b>${cerca.nombre}</b>, vas por ${res.get(cerca.id).valor} de ${cerca.meta}.</p>` : `<p class="cerca">Cada letrero se enciende cuando lo consigues.</p>`}
@@ -322,7 +331,7 @@ async function sincronizar() {
   if (!SERVIDOR || !g || sincronizando) return;
   sincronizando = true;
   try {
-    const totales = C.totalesGrupo(S.registros, S.hoy, S.ajustes.instalada), cambios = {};
+    const totales = C.totalesGrupo(bebido(S.registros), S.hoy, S.ajustes.instalada), cambios = {};
     if (JSON.stringify(totales) !== g.enviado) cambios.totales = totales;
     if (g.recibe !== 'no' && G.permiso() === 'granted') { // el sistema puede renovar la dirección de avisos
       try { const s = await G.suscribir(g.publica); if (s.endpoint !== g.endpoint) cambios.suscripcion = s; } catch (e) { console.warn('avisos', e); }
@@ -345,7 +354,7 @@ async function olvidarGrupo() {
 const porAvisar = new Map();
 async function avisarGrupo(r) {
   const g = S.ajustes.grupo;
-  if (!SERVIDOR || !g?.avisa) return;
+  if (!SERVIDOR || !g?.avisa || aparte(r)) return;
   porAvisar.set(r.id, r);
   try {
     await G.api('POST', `/${g.codigo}/avisos`, { id: r.id, bebida: bebida(r.bebida).nombre, noche: r.noche }, g);
@@ -403,7 +412,7 @@ async function invitar() {
 function vistaAjustes() {
   const a = S.ajustes, p = pruebas();
   $('#vista').innerHTML = `<header class="cab"><h1>Ajustes</h1></header>
-    <section class="panel"><h2>Bebidas</h2><ul class="filas">${activas().map((b) => `<li><button data-a="editar-bebida" data-id="${esc(b.id)}" style="--c:var(--${colorDe(b.color)})">${icono(b.icono, 'neon-i')}<span>${esc(b.nombre)}</span><em>${b.precio == null ? '' : C.euros(b.precio)}</em>${icono('der', 'fl')}</button></li>`).join('')}</ul>
+    <section class="panel"><h2>Bebidas</h2><ul class="filas">${activas().map((b) => `<li><button data-a="editar-bebida" data-id="${esc(b.id)}" style="--c:var(--${colorDe(b.color)})">${icono(b.icono, 'neon-i')}<span>${esc(b.nombre)}</span><em>${b.precio == null ? '' : C.eurosUd(b.precio)}</em>${icono('der', 'fl')}</button></li>`).join('')}</ul>
       <button class="boton" data-a="nueva-bebida">Crear bebida</button></section>
     <section class="panel"><h2>Límites</h2><ul class="filas"><li><button data-a="hoja" data-hoja="limites"><span>Semanal</span><em>${a.limiteSemana || 'Sin límite'}</em>${icono('der', 'fl')}</button></li><li><button data-a="hoja" data-hoja="limites"><span>Mensual</span><em>${a.limiteMes || 'Sin límite'}</em>${icono('der', 'fl')}</button></li></ul></section>
     <section class="panel"><h2>Copia de seguridad</h2><p>${a.ultimaCopia ? `Última copia: ${F.cortoAnio(a.ultimaCopia)}.` : 'Aún no has hecho ninguna copia.'} Es la única forma de recuperar tus registros si pierdes el móvil o quitas la app.</p>
@@ -454,7 +463,7 @@ const HOJAS = {
   dia(d) {
     const regs = deNoche(d.noche), t = C.totales(regs);
     return { titulo: mayus(F.largo(d.noche)), cuerpo: `
-      ${regs.length ? `<div class="ticket"><ul>${regs.map(lineaRegistro).join('')}</ul><p class="t-total"><span>${bebidasTxt(t.unidades)}</span><b>${t.centimos ? C.euros(t.centimos) : ''}</b></p></div>` : `<p class="vacio">${d.noche === S.hoy ? 'Nada todavía esta noche.' : 'Noche sin beber. Si se te olvidó algo, añádelo aquí.'}</p>`}
+      ${regs.length ? `<div class="ticket"><ul>${regs.map(lineaRegistro).join('')}</ul><p class="t-total"><span>${cuentaTxt(regs)}</span><b>${t.centimos ? C.euros(t.centimos) : ''}</b></p></div>` : `<p class="vacio">${d.noche === S.hoy ? 'Nada todavía esta noche.' : 'Noche sin beber. Si se te olvidó algo, añádelo aquí.'}</p>`}
       <h3>Sumar una</h3><div class="minis">${activas().map((b) => `<button data-a="apuntar" data-id="${esc(b.id)}" data-noche="${d.noche}" style="--c:var(--${colorDe(b.color)})">${icono(b.icono)}<span>${esc(b.nombre)}</span></button>`).join('')}</div>`,
     pie: `<button class="boton" data-a="nuevo-registro" data-noche="${d.noche}">Añadir con detalles</button>` };
   },
@@ -465,7 +474,7 @@ const HOJAS = {
   bebida(d) {
     return { titulo: d.nuevo ? 'Crear bebida' : 'Editar bebida', cuerpo: `
       <div class="campo"><label for="f-nombre">Nombre</label><input id="f-nombre" data-campo="nombre" value="${esc(d.nombre)}" maxlength="24" autocomplete="off" autocapitalize="sentences" placeholder="Vermut" enterkeyhint="done"></div>
-      <div class="campo"><label for="f-precio">Precio habitual (€)</label><input id="f-precio" data-campo="precio" inputmode="decimal" value="${esc(d.precio)}" placeholder="Sin precio" autocomplete="off" enterkeyhint="done"></div>
+      <div class="campo"><label for="f-precio">${d.aparte ? 'Precio de cada uno (€)' : 'Precio habitual (€)'}</label><input id="f-precio" data-campo="precio" inputmode="decimal" value="${esc(d.precio)}" placeholder="Sin precio" autocomplete="off" enterkeyhint="done">${d.aparte ? '<p class="pie-nota">Una cajetilla de 20 a 6,50 € sale a 0,325 € el cigarro. Suma al gasto, pero no cuenta como bebida.</p>' : ''}</div>
       <div class="campo"><span class="et">Dibujo</span><div class="rejilla" style="--c:var(--${colorDe(d.color)})">${ICONOS_BEBIDA.map((i) => `<button type="button" data-a="elige-icono" data-v="${i}" aria-label="${NOMBRE_ICONO[i]}" aria-pressed="${d.icono === i}">${icono(i)}</button>`).join('')}</div></div>
       <div class="campo"><span class="et">Color del neón</span><div class="rejilla colores">${Object.entries(COLORES).map(([k, n]) => `<button type="button" data-a="elige-color" data-v="${k}" style="--c:var(--${k})" aria-label="${n}" aria-pressed="${d.color === k}"><i></i></button>`).join('')}</div></div>
       ${d.nuevo ? '' : `<div class="campo"><span class="et">Posición en la barra</span><div class="dos"><button type="button" class="boton" data-a="mover-bebida" data-n="-1">Antes</button><button type="button" class="boton" data-a="mover-bebida" data-n="1">Después</button></div></div>`}`,
