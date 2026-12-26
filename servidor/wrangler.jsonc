@@ -2,6 +2,8 @@
   "name": "la-penultima",
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
+  "workers_dev": true, // la app llama a la dirección workers.dev
+  "preview_urls": false,
   "observability": { "enabled": false },
   "vars": { "ORIGEN": "https://davidviillanuevaa.github.io" },
   "durable_objects": { "bindings": [{ "name": "GRUPO", "class_name": "Grupo" }] },
