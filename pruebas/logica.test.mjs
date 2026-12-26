@@ -1,0 +1,81 @@
+// node --test pruebas/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../js/fechas.js';
+import * as C from '../js/calculos.js';
+import { evaluar, TODOS } from '../js/logros.js';
+import { leerCopia, crearCopia, DE_SERIE } from '../js/datos.js';
+
+let n = 0;
+const r = (noche, x = {}) => ({ id: `r${++n}`, bebida: 'cana', noche, hora: '22:00', cantidad: 1, precio: null, sitio: '', gente: [], creado: n, tocado: n, ...x });
+
+test('antes de las 6:00 cuenta para la noche anterior', () => {
+  assert.equal(F.nocheDe('2027-01-02', '05:59'), '2027-01-01');
+  assert.equal(F.nocheDe('2027-01-02', '06:00'), '2027-01-02');
+  assert.equal(F.nocheDe('2027-01-01', '01:00'), '2026-12-31');
+  assert.equal(F.nocheDe('2027-03-01', '00:00'), '2027-02-28');
+  assert.equal(F.fechaReal('2027-02-28', '01:30'), '2027-03-01');
+  assert.ok(F.momento(r('2027-01-01', { hora: '01:30' })) > F.momento(r('2027-01-01', { hora: '23:00' })));
+});
+test('semanas en lunes, meses y años', () => {
+  assert.deepEqual(F.periodo('semana', '2027-01-01'), { desde: '2026-12-28', hasta: '2027-01-03' });
+  assert.deepEqual(F.periodo('semana', '2027-03-28'), { desde: '2027-03-22', hasta: '2027-03-28' }); // cambio de hora
+  assert.deepEqual(F.periodo('mes', '2027-02-10'), { desde: '2027-02-01', hasta: '2027-02-28' });
+  assert.equal(F.moverPeriodo('mes', '2027-01-31', 1), '2027-02-01');
+  assert.equal(F.moverPeriodo('semana', '2027-01-06', -1), '2026-12-28');
+  assert.equal(F.esFecha('2027-02-30'), false);
+});
+test('totales y gasto', () => {
+  assert.deepEqual(C.totales([r('2027-01-01', { cantidad: 3, precio: 180 }), r('2027-01-02')]), { unidades: 4, centimos: 540, sinPrecio: 1 });
+});
+test('rachas: la noche en curso no suma, pero sí corta', () => {
+  const regs = [r('2027-01-03'), r('2027-01-08')];
+  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-08'), { secos: 6, cerrados: 7, actual: 0, mejor: 4 });
+  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-11'), { secos: 8, cerrados: 10, actual: 2, mejor: 4 });
+  assert.deepEqual(C.rachas([], '2027-01-01', '2027-01-01'), { secos: 0, cerrados: 0, actual: 0, mejor: 0 });
+});
+test('los días sin beber del periodo no cuentan futuros ni días de antes de empezar', () => {
+  const x = C.rachas([r('2027-02-02')], '2027-01-01', '2027-02-05', '2027-02-01', '2027-02-28');
+  assert.equal(x.cerrados, 4); assert.equal(x.secos, 3);
+});
+test('inicio de la cuenta', () => {
+  assert.equal(C.inicioCuenta([r('2026-12-10')], '2026-12-26', '2026-12-20'), '2026-12-10');
+  assert.equal(C.inicioCuenta([r('2026-12-10')], '2027-01-05', '2026-12-20'), '2027-01-01');
+  assert.equal(C.inicioCuenta([], '2027-03-05', '2027-03-01'), '2027-01-01');
+});
+test('ranking junta mayúsculas y tildes, y respeta la ñ', () => {
+  const x = C.ranking([r('2027-01-01', { sitio: 'bar pepe', cantidad: 2 }), r('2027-01-02', { sitio: 'Bar Pepé' }), r('2027-01-02', { sitio: 'Peña' }), r('2027-01-02', { sitio: 'Pena' })], 'sitio');
+  assert.equal(x.length, 3); assert.equal(x[0].unidades, 3); assert.equal(x[0].noches, 2);
+});
+test('límites', () => {
+  assert.equal(C.estadoLimite(3, null), null);
+  assert.deepEqual([7, 8, 10, 11].map((u) => C.estadoLimite(u, 10).nivel), ['bien', 'cerca', 'tope', 'pasado']);
+});
+test('precios', () => {
+  assert.equal(C.leerPrecio('2,5').valor, 250); assert.equal(C.leerPrecio(' 1.80 €').valor, 180); assert.equal(C.leerPrecio('').valor, null);
+  assert.equal(C.leerPrecio('0').valor, 0); assert.equal(C.leerPrecio('abc').ok, false); assert.equal(C.leerPrecio('-2').ok, false);
+});
+test('recordatorio de copia cada 30 días', () => {
+  assert.equal(C.tocaCopia('2027-02-10', null, null), false);
+  assert.equal(C.tocaCopia('2027-01-20', null, '2027-01-01'), false);
+  assert.equal(C.tocaCopia('2027-01-31', null, '2027-01-01'), true);
+  assert.equal(C.tocaCopia('2027-02-01', '2027-01-31', '2027-01-01'), false);
+  assert.equal(C.tocaCopia('2027-01-31', null, '2027-01-01', '2027-02-03'), false);
+});
+test('logros: fecha correcta y 2026 no cuenta en 2027', () => {
+  const regs = [r('2026-12-31', { cantidad: 50 }), ...Array.from({ length: 12 }, (_, i) => r(`2027-01-${String(i + 1).padStart(2, '0')}`, { sitio: 'Bar' }))];
+  const e = evaluar(regs, '2027-01-01');
+  assert.equal(e.get('t10').fecha, '2027-01-10'); assert.equal(e.get('t25').fecha, null); assert.equal(e.get('casa').fecha, '2027-01-10');
+});
+test('logros: una sola noche no enciende los de noches repetidas; ids únicos', () => {
+  const e = evaluar([r('2027-01-01', { cantidad: 20, sitio: 'Bar', gente: ['Ana'] })], '2027-01-01');
+  assert.equal(e.get('casa').valor, 1); assert.equal(e.get('uyc').valor, 1);
+  assert.equal(new Set(TODOS.map((l) => l.id)).size, TODOS.length);
+});
+test('copia: ida y vuelta, y rechaza lo dañado', () => {
+  const regs = [r('2027-01-01', { precio: 180, sitio: 'Bar', gente: ['Ana'] })];
+  const c = leerCopia(JSON.stringify(crearCopia({ registros: regs, bebidas: DE_SERIE, ajustes: { limiteSemana: 10 } })));
+  assert.deepEqual(c.registros, regs); assert.deepEqual(c.bebidas, DE_SERIE); assert.equal(c.ajustes.limiteSemana, 10);
+  assert.throws(() => leerCopia('hola')); assert.throws(() => leerCopia('{}'));
+  assert.throws(() => leerCopia(JSON.stringify(crearCopia({ registros: [r('2027-02-30')], bebidas: DE_SERIE, ajustes: {} }))));
+});

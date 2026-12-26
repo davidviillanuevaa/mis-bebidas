@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>La Penúltima</title>
+<meta name="description" content="Libreta de barra: apunta lo que bebes.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1411">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La Penúltima">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="icon" href="icons/icono-192.png" type="image/png">
+<link rel="preload" href="fonts/tilt-neon.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<div id="app">
+  <main id="vista" tabindex="-1"></main>
+  <nav id="nav" aria-label="Secciones"></nav>
+</div>
+<div id="hojas"></div>
+<div id="logro" role="status" aria-live="polite"></div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<input type="file" id="archivo" accept="application/json,.json" hidden aria-hidden="true" tabindex="-1">
+<noscript>Esta app necesita JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
