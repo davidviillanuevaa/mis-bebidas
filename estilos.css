@@ -74,7 +74,8 @@ small { font-size: 14px; }
 .cartel.on .ico { filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 11px var(--c)); }
 .cartel:active { transform: scale(.96); }
 .cartel.nuevo { --c: var(--linea); border-style: dashed; background: none; height: 60px; grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--txt2); }
-.cartel.nuevo .ico { width: 24px; height: 24px; color: inherit; filter: none; stroke-width: 5; }
+.cartel.nuevo:nth-child(even) { grid-column: auto; height: auto; } /* rellena el hueco si hay un número impar */
+.cartel.nuevo .ico { align-self: center; width: 24px; height: 24px; color: inherit; filter: none; stroke-width: 5; }
 .zas { animation: zas .55s ease-out; }
 @keyframes zas { 0% { filter: brightness(2.1); } 18% { filter: brightness(.8); } 30% { filter: brightness(1.8); } 100% { filter: none; } }
 .masuno { position: absolute; right: 14px; top: 34px; font: 400 30px/1 "Tilt Neon", sans-serif; font-style: normal; color: #fff; text-shadow: 0 0 10px var(--c); animation: sube .8s ease-out both; pointer-events: none; }
@@ -167,7 +168,7 @@ small { font-size: 14px; }
 /* grupo */
 .cinco button { font-size: 15px; min-width: 0; }
 .podio li { min-height: 56px; } .podio .r-nom small { font-weight: 500; color: var(--txt2); } .podio .viejo { display: block; line-height: 1.1; }
-.puesto { font: 400 24px/1 "Tilt Neon"; min-width: 26px; text-align: center; color: var(--txt2); } .podio .yo .puesto { color: #ffd9d3; text-shadow: 0 0 10px var(--rotulo); } .podio .yo > i { background: var(--rotulo); }
+.podio .puesto { font: 400 24px/1 "Tilt Neon"; min-width: 26px; text-align: center; color: var(--txt2); } .podio .yo .puesto { color: #ffd9d3; text-shadow: 0 0 10px var(--rotulo); } .podio .yo > i { background: var(--rotulo); }
 .panel > p.sep { margin: 18px 0 10px; } .panel > p.codigo { font: 400 30px/1.2 "Tilt Neon"; letter-spacing: .06em; color: var(--txt); text-align: center; -webkit-user-select: text; user-select: text; }
 .pie-nota.ojo { color: #ffcf7d; } .salir { margin-top: 18px; }
 

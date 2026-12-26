@@ -473,7 +473,7 @@ const HOJAS = {
   },
   bebida(d) {
     return { titulo: d.nuevo ? 'Crear bebida' : 'Editar bebida', cuerpo: `
-      <div class="campo"><label for="f-nombre">Nombre</label><input id="f-nombre" data-campo="nombre" value="${esc(d.nombre)}" maxlength="24" autocomplete="off" autocapitalize="sentences" placeholder="Vermut" enterkeyhint="done"></div>
+      <div class="campo"><label for="f-nombre">Nombre</label><input id="f-nombre" data-campo="nombre" value="${esc(d.nombre)}" maxlength="24" autocomplete="off" autocapitalize="sentences" placeholder="Sidra" enterkeyhint="done"></div>
       <div class="campo"><label for="f-precio">${d.aparte ? 'Precio de cada uno (€)' : 'Precio habitual (€)'}</label><input id="f-precio" data-campo="precio" inputmode="decimal" value="${esc(d.precio)}" placeholder="Sin precio" autocomplete="off" enterkeyhint="done">${d.aparte ? '<p class="pie-nota">Una cajetilla de 20 a 6,50 € sale a 0,325 € el cigarro. Suma al gasto, pero no cuenta como bebida.</p>' : ''}</div>
       <div class="campo"><span class="et">Dibujo</span><div class="rejilla" style="--c:var(--${colorDe(d.color)})">${ICONOS_BEBIDA.map((i) => `<button type="button" data-a="elige-icono" data-v="${i}" aria-label="${NOMBRE_ICONO[i]}" aria-pressed="${d.icono === i}">${icono(i)}</button>`).join('')}</div></div>
       <div class="campo"><span class="et">Color del neón</span><div class="rejilla colores">${Object.entries(COLORES).map(([k, n]) => `<button type="button" data-a="elige-color" data-v="${k}" style="--c:var(--${k})" aria-label="${n}" aria-pressed="${d.color === k}"><i></i></button>`).join('')}</div></div>

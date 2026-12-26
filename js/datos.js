@@ -6,7 +6,7 @@
 import { esFecha, esHora } from './fechas.js';
 
 const NOMBRE = 'penultima';
-const VERSION = 2;
+const VERSION = 3;
 let abierta = null;
 
 export const DE_SERIE = [
@@ -16,8 +16,9 @@ export const DE_SERIE = [
   { id: 'cubata', nombre: 'Cubata', icono: 'cubata', color: 'cian', precio: 700 },
   { id: 'chupito', nombre: 'Chupito', icono: 'chupito', color: 'violeta', precio: 200 },
   { id: 'jager', nombre: 'Jägerbomb', icono: 'bomba', color: 'naranja', precio: 800 },
-  { id: 'previa', nombre: 'Copa de previa', icono: 'plastico', color: 'menta', precio: 0 },
+  { id: 'previa', nombre: 'Copa de previa', icono: 'plastico', color: 'menta', precio: 150 },
   { id: 'cigarro', nombre: 'Cigarro', icono: 'cigarro', color: 'crema', precio: 32.5, aparte: true }, // cajetilla de 20 a 6,50 €
+  { id: 'discoteca', nombre: 'Copa discoteca', icono: 'balon', color: 'violeta', precio: null },
 ].map((b, i) => ({ ...b, orden: i, precios: {}, borrada: false }));
 
 // Bebidas de serie que no están (ni borradas), colocadas al final
@@ -38,17 +39,18 @@ function abrir() {
         DE_SERIE.forEach((x) => b.put(x));
         db.createObjectStore('ajustes', { keyPath: 'clave' });
       }
-      if (ev.oldVersion === 1) { // v2: precios de serie donde no había, y las bebidas de serie nuevas
+      if (ev.oldVersion === 1 || ev.oldVersion === 2) { // v2: precios de serie donde no había. v3: previa a 1,50 €. En ambas, bebidas de serie nuevas
         const b = pet.transaction.objectStore('bebidas'), q = b.getAll();
         q.onsuccess = () => {
           for (const x of q.result) {
             const s = DE_SERIE.find((d) => d.id === x.id);
-            if (s && x.precio == null) b.put({ ...x, precio: s.precio });
+            if (!s) continue;
+            if ((ev.oldVersion === 1 && x.precio == null) || (x.id === 'previa' && x.precio === 0)) b.put({ ...x, precio: s.precio });
           }
           faltan(q.result).forEach((x) => b.put(x));
         };
       }
-      // Próximas versiones: if (ev.oldVersion < 3) { …solo añadir… }
+      // Próximas versiones: if (ev.oldVersion < 4) { …solo añadir… }
     };
     pet.onsuccess = () => {
       const db = pet.result;

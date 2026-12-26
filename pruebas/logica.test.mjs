@@ -96,5 +96,5 @@ test('precios con décimas de céntimo: 20 cigarros son 6,50 €', () => {
 });
 test('una copia antigua recupera las bebidas de serie nuevas', () => {
   const c = leerCopia(JSON.stringify(crearCopia({ registros: [], bebidas: DE_SERIE.slice(0, 6), ajustes: {} })));
-  assert.deepEqual(c.bebidas, DE_SERIE); assert.equal(c.bebidas.at(-1).aparte, true);
+  assert.deepEqual(c.bebidas, DE_SERIE); assert.equal(c.bebidas.find((b) => b.id === 'cigarro').aparte, true);
 });
