@@ -24,7 +24,10 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   const a = (x) => `[data-a="${x}"]`;
   const cartel = (id) => p.locator(`#vista ${a('apuntar')}[data-id="${id}"]`);
   const num = () => p.locator('.n-num').textContent();
-  const ir = (k) => p.locator(`#nav [data-k="${k}"]`).tap();
+  const ir = async (k) => { // Ajustes está en la barra inferior o, con grupos, en el engranaje de la portada
+    if (k === 'ajustes' && !(await p.locator('#nav [data-k="ajustes"]').count())) { await p.locator('#nav [data-k="barra"]').tap(); return p.locator('.rotulo [data-k="ajustes"]').tap(); }
+    return p.locator(`#nav [data-k="${k}"]`).tap();
+  };
   const pie = (t) => p.locator('.h-pie button', { hasText: t }).tap();
   const aviso = (t) => p.locator('#aviso.visible', { hasText: t }).waitFor();
   const espera = async (n) => p.waitForFunction((x) => document.querySelector('.n-num')?.textContent === x, String(n));
