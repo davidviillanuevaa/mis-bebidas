@@ -79,3 +79,14 @@ test('copia: ida y vuelta, y rechaza lo dañado', () => {
   assert.throws(() => leerCopia('hola')); assert.throws(() => leerCopia('{}'));
   assert.throws(() => leerCopia(JSON.stringify(crearCopia({ registros: [r('2027-02-30')], bebidas: DE_SERIE, ajustes: {} }))));
 });
+test('totales del grupo: sin la noche en curso y la racha desde que usas la app', () => {
+  const regs = [r('2026-12-31', { cantidad: 9 }), r('2027-02-20', { cantidad: 2, sitio: 'Bar' }), r('2027-03-02', { bebida: 'vino', sitio: 'bar' }), r('2027-03-05', { cantidad: 7 })];
+  assert.deepEqual(C.totalesGrupo(regs, '2027-03-05', '2027-02-18'), { hasta: '2027-03-04', mes: 1, anio: 3, sitios: 1, variedad: 2, racha: 9 });
+  assert.equal(C.totalesGrupo([], '2027-03-05', '2027-03-01').racha, 4);
+});
+test('clasificar: empates comparten puesto y los datos de otro mes no cuentan', async () => {
+  const { clasificar } = await import('../js/grupo.js');
+  const m = (apodo, mes, hasta) => ({ id: apodo, apodo, totales: { hasta, mes, anio: mes } });
+  const l = clasificar([m('A', 3, '2027-03-04'), m('B', 9, '2027-02-27'), m('C', 3, '2027-03-02'), { id: 'D', apodo: 'D', totales: null }], 'mes', '2027-03-04');
+  assert.deepEqual(l.map((x) => [x.apodo, x.valor, x.puesto]), [['A', 3, 1], ['C', 3, 1], ['B', 0, 3], ['D', 0, 3]]);
+});

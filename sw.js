@@ -1,12 +1,12 @@
 // Guarda los archivos de la app para funcionar sin conexión.
 // No toca IndexedDB: tus registros no pasan por aquí.
 // VERSION la escribe "node herramientas/version.mjs" a partir del contenido.
-const VERSION = 'dbf63b7b';
+const VERSION = 'bd82563a';
 const PREFIJO = 'penultima-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'manifest.webmanifest',
-  'js/app.js', 'js/calculos.js', 'js/datos.js', 'js/fechas.js', 'js/iconos.js', 'js/logros.js',
+  'js/app.js', 'js/calculos.js', 'js/config.js', 'js/datos.js', 'js/fechas.js', 'js/grupo.js', 'js/iconos.js', 'js/logros.js',
   'fonts/tilt-neon.woff2', 'fonts/barlow-sc-500.woff2', 'fonts/barlow-sc-700.woff2',
   'icons/apple-180.png', 'icons/icono-192.png', 'icons/icono-512.png', 'icons/icono-maskable-512.png',
 ];
@@ -26,6 +26,19 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data === 'actualizar') self.skipWaiting();
   if (e.data === 'version') e.source.postMessage({ version: VERSION });
+});
+
+// Avisos del grupo
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* iOS exige mostrar algo siempre */ }
+  e.waitUntil(self.registration.showNotification(String(d.titulo || 'La Penúltima'), {
+    body: String(d.texto || 'Hay novedades en tu grupo.'), tag: String(d.etiqueta || 'grupo'), renotify: true, icon: 'icons/icono-192.png', lang: 'es',
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((v) => (v[0] ? v[0].focus() : self.clients.openWindow('./'))));
 });
 
 self.addEventListener('fetch', (e) => {

@@ -61,6 +61,19 @@ export function rachas(regs, inicio, hoy, desde = inicio, hasta = hoy) {
   return { secos, cerrados, actual, mejor };
 }
 
+// Totales que ve el grupo: solo noches cerradas, nunca lo que llevas esta noche.
+export function totalesGrupo(regs, hoy, instalada) {
+  const hasta = sumarDias(hoy, -1), anio = `${hasta.slice(0, 4)}-01-01`;
+  const r = entre(regs, hoy >= INICIO_2027 ? anio : '0000-01-01', hasta);
+  // La racha cuenta desde que usas la app, para que quien llegue tarde no gane con días vacíos.
+  const primera = r.reduce((m, x) => (x.noche < m ? x.noche : m), instalada || hoy);
+  return {
+    hasta, mes: totales(r.filter((x) => x.noche.slice(0, 7) === hasta.slice(0, 7))).unidades, anio: totales(r).unidades,
+    sitios: new Set(r.filter((x) => x.sitio).map((x) => clave(x.sitio))).size, variedad: new Set(r.map((x) => x.bebida)).size,
+    racha: rachas(r, primera < anio && hoy >= INICIO_2027 ? anio : primera, hoy).mejor,
+  };
+}
+
 export function estadoLimite(usado, limite) {
   if (!limite) return null;
   const nivel = usado > limite ? 'pasado' : usado >= limite ? 'tope' : usado >= limite * 0.75 ? 'cerca' : 'bien';

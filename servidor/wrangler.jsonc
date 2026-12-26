@@ -1,0 +1,10 @@
+{
+  "name": "la-penultima",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "observability": { "enabled": false },
+  "vars": { "ORIGEN": "https://davidviillanuevaa.github.io" },
+  "durable_objects": { "bindings": [{ "name": "GRUPO", "class_name": "Grupo" }] },
+  // Nunca borrar ni renombrar esta migración: es donde viven los grupos.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Grupo"] }]
+}

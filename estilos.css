@@ -44,6 +44,7 @@ small { font-size: 14px; }
 .rotulo h1 { font: 400 37px/1.1 "Tilt Neon", sans-serif; }
 .neon { color: #ffd9d3; text-shadow: 0 0 2px #fff6, 0 0 9px var(--rotulo), 0 0 26px rgb(255 90 77 / .75); animation: encendido 1.5s steps(1) both; }
 @keyframes encendido { 0%, 14%, 24% { opacity: .25; text-shadow: none; } 8%, 20%, 34% { opacity: 1; } 30% { opacity: .5; } 100% { opacity: 1; } }
+.rotulo h1 { display: flex; justify-content: space-between; align-items: center; } .rotulo h1 button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--txt2); }
 #noche { display: flex; justify-content: space-between; align-items: center; }
 .n-fecha { color: var(--txt2); }
 .n-num { font: 400 32px/1 "Tilt Neon", sans-serif; min-width: 1.2em; text-align: right; }
@@ -162,6 +163,13 @@ small { font-size: 14px; }
 .r-ico .ico { color: var(--c); stroke-width: 4; display: block; }
 .r-nom { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-val { color: var(--txt2); font-size: 15px; } .r-val b { color: var(--txt); font-size: 18px; }
+
+/* grupo */
+.cinco button { font-size: 15px; min-width: 0; }
+.podio li { min-height: 56px; } .podio .r-nom small { font-weight: 500; color: var(--txt2); } .podio .viejo { display: block; line-height: 1.1; }
+.puesto { font: 400 24px/1 "Tilt Neon"; min-width: 26px; text-align: center; color: var(--txt2); } .podio .yo .puesto { color: #ffd9d3; text-shadow: 0 0 10px var(--rotulo); } .podio .yo > i { background: var(--rotulo); }
+.panel > p.sep { margin: 18px 0 10px; } .panel > p.codigo { font: 400 30px/1.2 "Tilt Neon"; letter-spacing: .06em; color: var(--txt); text-align: center; -webkit-user-select: text; user-select: text; }
+.pie-nota.ojo { color: #ffcf7d; } .salir { margin-top: 18px; }
 
 /* logros */
 .cerca { margin: 0 2px 6px; color: var(--txt2); } .cerca b { color: var(--txt); }

@@ -4,6 +4,9 @@ import * as D from './datos.js';
 import { LOGROS, TODOS, evaluar } from './logros.js';
 import { icono, colorDe, ICONOS_BEBIDA, NOMBRE_ICONO, COLORES } from './iconos.js';
 
+import { SERVIDOR } from './config.js';
+import * as G from './grupo.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,7 +20,7 @@ const instalada = () => navigator.standalone === true || matchMedia('(display-mo
 
 const S = {
   registros: [], bebidas: [], ajustes: {}, hoy: F.ahora().noche,
-  pestana: 'barra', mes: null, tipo: 'semana', fecha: null, orden: 'bebida',
+  pestana: 'barra', mes: null, tipo: 'semana', fecha: null, orden: 'bebida', clase: 'mes',
   hojas: [], protegido: null, version: '', swNuevo: null,
 };
 
@@ -50,6 +53,7 @@ async function guardar(cambios) {
   for (const r of cambios.registros || []) { const i = S.registros.findIndex((x) => x.id === r.id); if (i < 0) S.registros.push(r); else S.registros[i] = r; }
   for (const b of cambios.bebidas || []) { const i = S.bebidas.findIndex((x) => x.id === b.id); if (i < 0) S.bebidas.push(b); else S.bebidas[i] = b; }
   Object.assign(S.ajustes, cambios.ajustes);
+  if (cambios.registros || cambios.borrar) sincronizarLuego();
   return true;
 }
 async function recargar() {
@@ -78,9 +82,11 @@ async function apuntar(id, noche) {
     ],
   });
   revisarLogros();
+  if (noche === hoy) avisarGrupo(r);
 }
 async function deshacerAlta(r) {
   if (!(await guardar({ borrar: [r.id] }))) return;
+  callarGrupo(r.id);
   pintar(); revisarLogros();
   avisar(`${esc(bebida(r.bebida).nombre)}: quitada de la cuenta`);
 }
@@ -166,7 +172,7 @@ function vistaBarra() {
   const lista = activas(), firma = lista.map((b) => [b.id, b.nombre, b.icono, b.color].join()).join('|');
   const v = $('#vista');
   if (v.dataset.v !== 'barra' || v.dataset.firma !== firma) {
-    v.innerHTML = `<header class="rotulo"><h1><span class="neon">La Penúltima</span></h1><div id="noche"></div></header>
+    v.innerHTML = `<header class="rotulo"><h1><span class="neon">La Penúltima</span>${SERVIDOR ? `<button data-a="ir" data-k="ajustes" aria-label="Ajustes">${icono('ajustes')}</button>` : ''}</h1><div id="noche"></div></header>
       <div id="notas"></div><div id="contexto"></div>
       <div class="carteles">${lista.map((b) => `<button class="cartel" data-a="apuntar" data-id="${esc(b.id)}" style="--c:var(--${colorDe(b.color)})">
         ${icono(b.icono)}<span class="c-num"></span><span class="c-nom">${esc(b.nombre)}</span><span class="c-pre"></span></button>`).join('')}
@@ -278,6 +284,121 @@ function vistaLogros() {
     <p class="pie-nota">Cuentan desde el ${F.cortoAnio(ini)}, sumando todo el año. Ninguno depende de cuánto bebas en una noche.</p>`;
 }
 
+// ---------- vista: grupo ----------
+function vistaGrupo() {
+  const g = S.ajustes.grupo, v = $('#vista');
+  if (!g) {
+    v.innerHTML = `<header class="cab"><h1>Grupo</h1></header>
+      <section class="panel"><h2>Haz un ranking con tus amigos</h2><p>Crea un grupo y pásales el código, o entra con el que te hayan dado. Cada uno necesita la app en su móvil.</p>
+        <div class="dos"><button class="boton lleno" data-a="hoja-grupo" data-crear="1">Crear grupo</button><button class="boton" data-a="hoja-grupo">Tengo un código</button></div></section>
+      <section class="panel"><h2>Qué verán de ti</h2><p>Tu apodo, tus totales de noches ya acabadas y, si quieres, un aviso cuando apuntes algo.</p><p>Nunca los sitios, los precios ni con quién estabas.</p></section>`;
+    return;
+  }
+  const datos = S.ajustes.grupoDatos, ayer = F.sumarDias(S.hoy, -1), clase = G.CLASES.find((c) => c.id === S.clase);
+  const lista = G.clasificar(datos?.miembros || [], S.clase, ayer), max = Math.max(1, ...lista.map((x) => x.valor));
+  const cual = { mes: `Bebidas en ${F.mesAnio(ayer)}`, anio: `Bebidas en ${ayer.slice(0, 4)}`, sitios: `Sitios distintos en ${ayer.slice(0, 4)}`, variedad: `Bebidas distintas en ${ayer.slice(0, 4)}`, racha: `Mejor racha sin beber de ${ayer.slice(0, 4)}` }[S.clase];
+  const sinPermiso = g.recibe !== 'no' && G.permiso() !== 'granted';
+  v.innerHTML = `<header class="cab"><h1>${esc(datos?.nombre || g.nombre)}</h1></header>
+    <div class="segmentos cinco" role="group" aria-label="Clasificación">${G.CLASES.map((c) => `<button data-a="clase" data-k="${c.id}" aria-pressed="${S.clase === c.id}">${c.nombre}</button>`).join('')}</div>
+    <section class="panel"><h2>${cual}</h2>${lista.length ? `<ol class="ranking podio">${lista.map((x) => `<li class="${x.id === g.id ? 'yo' : ''}"><span class="puesto">${x.valor ? x.puesto : '–'}</span><span class="r-nom">${esc(x.apodo)}${x.id === g.id ? ' <small>(tú)</small>' : ''}${x.atrasado ? `<small class="viejo">${x.hasta ? `hasta el ${F.corto(x.hasta)}` : 'aún sin datos'}</small>` : ''}</span><span class="r-val"><b>${x.valor}</b> ${x.valor === 1 ? clase.uno : clase.varios}</span><i style="width:${(x.valor / max) * 100}%"></i></li>`).join('')}</ol>` : '<p class="vacio">Cargando el grupo…</p>'}
+      <p class="pie-nota">Se actualiza con las noches ya acabadas, desde las 6:00, cuando cada uno abre su app.${S.sinRed ? ' Ahora no hay conexión: ves lo último que llegó.' : ''}</p></section>
+    <section class="panel"><h2>Avisos</h2><p>Recibir un aviso cuando alguien del grupo apunte</p>
+      <div class="segmentos" role="group" aria-label="Recibir avisos">${[['todas', 'Cada bebida'], ['primera', 'La primera'], ['no', 'Nada']].map(([k, t]) => `<button data-a="recibe" data-k="${k}" aria-pressed="${g.recibe === k}">${t}</button>`).join('')}</div>
+      ${sinPermiso ? '<p class="pie-nota ojo">El móvil no deja mostrar avisos de esta app. Vuelve a elegir una opción o actívalos en Ajustes del iPhone, Notificaciones, La Penúltima.</p>' : ''}
+      <p class="sep">Avisar al grupo cuando apunte yo</p>
+      <div class="segmentos" role="group" aria-label="Avisar al grupo">${[['1', 'Sí'], ['', 'No']].map(([k, t]) => `<button data-a="avisa" data-k="${k}" aria-pressed="${!!g.avisa === !!k}">${t}</button>`).join('')}</div>
+      <p class="pie-nota">Tardan unos 10 segundos en salir, por si le das a Deshacer.</p></section>
+    <section class="panel"><h2>Invitar</h2><p>Quien tenga este código puede entrar. Pásalo solo a tus amigos.</p><p class="codigo">${G.verCodigo(g.codigo)}</p><button class="boton lleno" data-a="invitar">Enviar invitación</button></section>
+    ${datos?.creo && datos.miembros.length > 1 ? `<section class="panel"><h2>Quitar a alguien</h2><ul class="filas">${datos.miembros.filter((m) => m.id !== g.id).map((m) => `<li><button data-a="quitar-miembro" data-id="${esc(m.id)}"><span>${esc(m.apodo)}</span><em>Quitar</em></button></li>`).join('')}</ul></section>` : ''}
+    <button class="boton peligro salir" data-a="salir-grupo">Salir del grupo</button>`;
+}
+
+// ---------- grupo: conexión ----------
+const minutosDesde = (r) => (Date.now() - new Date(`${F.fechaReal(r.noche, r.hora)}T${r.hora}`).getTime()) / 60000;
+let relojSinc, sincronizando = false;
+function sincronizarLuego() { if (SERVIDOR && S.ajustes.grupo) { clearTimeout(relojSinc); relojSinc = setTimeout(sincronizar, 2500); } }
+async function sincronizar() {
+  const g = S.ajustes.grupo;
+  if (!SERVIDOR || !g || sincronizando) return;
+  sincronizando = true;
+  try {
+    const totales = C.totalesGrupo(S.registros, S.hoy, S.ajustes.instalada), cambios = {};
+    if (JSON.stringify(totales) !== g.enviado) cambios.totales = totales;
+    if (g.recibe !== 'no' && G.permiso() === 'granted') { // el sistema puede renovar la dirección de avisos
+      try { const s = await G.suscribir(g.publica); if (s.endpoint !== g.endpoint) cambios.suscripcion = s; } catch (e) { console.warn('avisos', e); }
+    }
+    if (Object.keys(cambios).length) await G.api('PUT', `/${g.codigo}/yo`, cambios, g);
+    const datos = await G.api('GET', `/${g.codigo}`, null, g);
+    if (S.ajustes.grupo?.id !== g.id) return;
+    S.sinRed = false;
+    await guardar({ ajustes: { grupoDatos: datos, grupo: { ...S.ajustes.grupo, enviado: JSON.stringify(totales), ...(cambios.suscripcion ? { endpoint: cambios.suscripcion.endpoint } : {}) } } });
+  } catch (e) {
+    if (e.estado === 401 && S.ajustes.grupo?.id === g.id) { await olvidarGrupo(); avisar('Ya no estás en el grupo', { detalle: 'Tus registros siguen aquí.' }); } else { S.sinRed = true; if (!(e instanceof G.ErrorGrupo)) console.error(e); }
+  } finally { sincronizando = false; }
+  if (S.pestana === 'grupo' && !hoja()) pintar();
+}
+async function olvidarGrupo() {
+  await guardar({ ajustes: { grupo: null, grupoDatos: null } });
+  G.desuscribir().catch(() => {});
+  if (S.pestana === 'grupo' && !hoja()) pintar();
+}
+const porAvisar = new Map();
+async function avisarGrupo(r) {
+  const g = S.ajustes.grupo;
+  if (!SERVIDOR || !g?.avisa) return;
+  porAvisar.set(r.id, r);
+  try {
+    await G.api('POST', `/${g.codigo}/avisos`, { id: r.id, bebida: bebida(r.bebida).nombre, noche: r.noche }, g);
+    if (!S.registros.some((x) => x.id === r.id)) callarGrupo(r.id); // se deshizo mientras se enviaba
+    porAvisar.delete(r.id);
+  } catch (e) { if (e.estado) porAvisar.delete(r.id); } // sin red: se reintenta al volver la cobertura
+}
+function callarGrupo(id) {
+  porAvisar.delete(id);
+  const g = S.ajustes.grupo;
+  if (SERVIDOR && g?.avisa) G.api('DELETE', `/${g.codigo}/avisos/${id}`, null, g).catch(() => {});
+}
+addEventListener('online', () => {
+  for (const r of porAvisar.values()) if (minutosDesde(r) <= 30) avisarGrupo(r); else porAvisar.delete(r.id);
+  sincronizar();
+});
+async function entrarGrupo() {
+  const h = hoja(), d = h.d, apodo = d.apodo.trim(), codigo = G.limpiarCodigo(d.codigo);
+  if (d.crear && !d.nombre.trim()) return fallo('Ponle un nombre al grupo.', 'f-grupo');
+  if (!d.crear && codigo.length !== 10) return fallo('El código tiene 10 letras y números.', 'f-codigo');
+  if (!apodo) return fallo('Pon tu apodo.', 'f-apodo');
+  d.espera = true; h.error = ''; pintarHoja();
+  let r;
+  try { r = await G.api('POST', d.crear ? '' : `/${codigo}/entrar`, d.crear ? { nombre: d.nombre, apodo } : { apodo }); } catch (e) {
+    d.espera = false; h.error = e.message; if (hoja() === h) pintarHoja();
+    return;
+  }
+  await guardar({ ajustes: { grupo: { codigo: r.codigo, nombre: r.nombre, id: r.id, clave: r.clave, publica: r.publica, avisa: d.avisa, recibe: 'no' }, grupoDatos: null } });
+  cerrarHoja(true); pintar();
+  avisar(d.crear ? 'Grupo creado' : `Ya estás en ${esc(r.nombre)}`, { detalle: 'Elige abajo si quieres recibir avisos.' });
+  sincronizar();
+}
+async function cambiarRecibe(recibe) {
+  const g = S.ajustes.grupo, cambios = { recibe };
+  try {
+    if (recibe !== 'no') {
+      if (!G.puedeAvisos()) return avisar(instalada() ? 'Este móvil no admite avisos' : 'Primero instala la app', { detalle: instalada() ? 'Hace falta iOS 16.4 o posterior.' : 'Los avisos solo llegan abriéndola desde su icono.' });
+      if ((await Notification.requestPermission()) !== 'granted') return avisar('Los avisos están bloqueados', { detalle: 'Actívalos en Ajustes del iPhone, Notificaciones, La Penúltima.' });
+      cambios.suscripcion = await G.suscribir(g.publica);
+    } else cambios.suscripcion = null;
+    await G.api('PUT', `/${g.codigo}/yo`, cambios, g);
+    if (recibe === 'no') await G.desuscribir();
+    await guardar({ ajustes: { grupo: { ...S.ajustes.grupo, recibe, endpoint: cambios.suscripcion?.endpoint || null } } });
+    pintar(); avisar(recibe === 'no' ? 'Avisos quitados' : 'Avisos activados');
+  } catch (e) { console.warn(e); avisar(e instanceof G.ErrorGrupo ? esc(e.message) : 'No se han podido activar los avisos', { error: true }); }
+}
+async function invitar() {
+  const g = S.ajustes.grupo, enlace = new URL('./', location.href).href.split(/[?#]/)[0];
+  const text = `Únete a «${g.nombre}» en La Penúltima.\n1. Abre ${enlace} en Safari, toca Compartir y «Añadir a pantalla de inicio».\n2. Ábrela desde el icono, entra en Grupo y pon este código: ${G.verCodigo(g.codigo)}`;
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); avisar('Invitación copiada', { detalle: 'Pégala en el chat.' }); } catch { avisar(`El código es ${G.verCodigo(g.codigo)}`); }
+}
+
 // ---------- vista: ajustes ----------
 function vistaAjustes() {
   const a = S.ajustes, p = pruebas();
@@ -294,18 +415,18 @@ function vistaAjustes() {
       <li><span>Registros guardados</span><em>${S.registros.length}</em></li><li><span>Versión</span><em>${esc(S.version || 'sin instalar')}</em></li></ul>
       ${instalada() ? '' : '<button class="boton" data-a="hoja" data-hoja="instalar">Cómo instalarla</button>'}
       ${S.swNuevo ? '<button class="boton lleno" data-a="actualizar">Actualizar a la versión nueva</button>' : ''}
-      <p class="pie-nota">Tus datos solo están en este móvil. La app no envía nada a ningún sitio.</p></section>`;
+      <p class="pie-nota">${S.ajustes.grupo ? 'Tus registros solo están en este móvil. Tu grupo ve tu apodo, tus totales y, si lo tienes activado, qué acabas de apuntar.' : 'Tus datos solo están en este móvil. La app no envía nada a ningún sitio.'}</p></section>`;
 }
 
-const VISTAS = { barra: ['Barra', vistaBarra], calendario: ['Calendario', vistaCalendario], resumen: ['Resumen', vistaResumen], logros: ['Logros', vistaLogros], ajustes: ['Ajustes', vistaAjustes] };
+const VISTAS = { barra: ['Barra', vistaBarra], calendario: ['Calendario', vistaCalendario], resumen: ['Resumen', vistaResumen], logros: ['Logros', vistaLogros], grupo: ['Grupo', vistaGrupo], ajustes: ['Ajustes', vistaAjustes] };
 function pintar() {
   const v = $('#vista');
   VISTAS[S.pestana][1]();
   if (S.pestana !== 'barra') { v.dataset.v = S.pestana; delete v.dataset.firma; }
-  $('#nav').innerHTML = Object.entries(VISTAS).map(([k, [n]]) => `<button data-a="ir" data-k="${k}" ${S.pestana === k ? 'aria-current="page"' : ''}>${icono(k)}<span>${n}</span></button>`).join('');
+  $('#nav').innerHTML = Object.entries(VISTAS).filter(([k]) => k !== (SERVIDOR ? 'ajustes' : 'grupo')).map(([k, [n]]) => `<button data-a="ir" data-k="${k}" ${S.pestana === k ? 'aria-current="page"' : ''}>${icono(k)}<span>${n}</span></button>`).join('');
   if (S.hojas.length) pintarHoja();
 }
-function ir(k) { S.pestana = k; if (k === 'calendario') S.mes = null; if (k === 'resumen') S.fecha = null; pintar(); scrollTo(0, 0); }
+function ir(k) { S.pestana = k; if (k === 'calendario') S.mes = null; if (k === 'resumen') S.fecha = null; if (k === 'grupo') sincronizar(); pintar(); scrollTo(0, 0); }
 
 // ---------- hojas (paneles que suben desde abajo) ----------
 const chips = (vals, sel, accion) => vals.map((v) => `<button type="button" class="chip" data-a="${accion}" data-v="${esc(v)}" aria-pressed="${sel(v)}">${esc(v)}</button>`).join('');
@@ -349,6 +470,15 @@ const HOJAS = {
       <div class="campo"><span class="et">Color del neón</span><div class="rejilla colores">${Object.entries(COLORES).map(([k, n]) => `<button type="button" data-a="elige-color" data-v="${k}" style="--c:var(--${k})" aria-label="${n}" aria-pressed="${d.color === k}"><i></i></button>`).join('')}</div></div>
       ${d.nuevo ? '' : `<div class="campo"><span class="et">Posición en la barra</span><div class="dos"><button type="button" class="boton" data-a="mover-bebida" data-n="-1">Antes</button><button type="button" class="boton" data-a="mover-bebida" data-n="1">Después</button></div></div>`}`,
     pie: `${d.nuevo ? '' : '<button class="boton peligro" data-a="borrar-bebida">Borrar</button>'}<button class="boton lleno" data-a="guardar-bebida">Guardar</button>` };
+  },
+  entrarGrupo(d) {
+    return { titulo: d.crear ? 'Crear grupo' : 'Unirme a un grupo', cuerpo: `
+      ${d.crear ? `<div class="campo"><label for="f-grupo">Nombre del grupo</label><input id="f-grupo" data-campo="nombre" value="${esc(d.nombre)}" maxlength="24" autocomplete="off" autocapitalize="sentences" placeholder="Los de siempre" enterkeyhint="done"></div>`
+      : `<div class="campo"><label for="f-codigo">Código que te han pasado</label><input id="f-codigo" data-campo="codigo" value="${esc(d.codigo)}" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCDE-FGHJK" enterkeyhint="done"></div>`}
+      <div class="campo"><label for="f-apodo">Tu apodo</label><input id="f-apodo" data-campo="apodo" value="${esc(d.apodo)}" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Como te conocen" enterkeyhint="done"></div>
+      <div class="campo"><span class="et">Avisar al grupo cuando apunte algo</span><div class="segmentos" role="group" aria-label="Avisar al grupo"><button type="button" data-a="elige-avisa" data-v="1" aria-pressed="${d.avisa}">Sí</button><button type="button" data-a="elige-avisa" data-v="" aria-pressed="${!d.avisa}">No</button></div></div>
+      <p class="pie-nota">El grupo verá tu apodo y tus totales. Nunca los sitios, los precios ni con quién estabas.</p>`,
+    pie: `<button class="boton lleno" data-a="entrar-grupo" ${d.espera ? 'disabled' : ''}>${d.espera ? 'Conectando…' : d.crear ? 'Crear' : 'Entrar'}</button>` };
   },
   limites(d) {
     return { titulo: 'Tus límites', cuerpo: `<p>En número de bebidas. Déjalo vacío si no quieres límite. La barra te avisa al llegar al 75 %.</p>
@@ -437,10 +567,12 @@ async function guardarRegistro() {
   cerrarHoja(); pintar();
   avisar(d.nuevo ? `${esc(b.nombre)} en la cuenta` : 'Corregido', { detalle: avisoLimite(antes) });
   revisarLogros();
+  if (d.nuevo && r.noche === S.hoy && minutosDesde(r) <= 30) avisarGrupo(r);
 }
 async function borrarRegistro() {
   const r = S.registros.find((x) => x.id === hoja().d.id);
   if (!(await guardar({ borrar: [r.id] }))) return;
+  callarGrupo(r.id);
   cerrarHoja(); pintar(); revisarLogros();
   avisar(`${esc(bebida(r.bebida).nombre)}: borrada`, { acciones: [{ texto: 'Deshacer', fuerte: true, fn: async () => { if (await guardar({ registros: [r] })) { pintar(); revisarLogros(true); avisar('Recuperada'); } } }] });
 }
@@ -556,6 +688,22 @@ const ACC = {
     if (Number.isNaN(m)) return fallo('El límite tiene que ser un número entero mayor que 0.', 'f-lm');
     if (await guardar({ ajustes: { limiteSemana: s, limiteMes: m } })) { cerrarHoja(); pintar(); avisar('Límites guardados'); }
   },
+  'hoja-grupo': (e) => abrirHoja('entrarGrupo', { crear: !!e.crear, nombre: '', codigo: '', apodo: '', avisa: true }),
+  'elige-avisa': (e) => { hoja().d.avisa = !!e.v; pintarHoja(); }, 'entrar-grupo': entrarGrupo,
+  clase: (e) => { S.clase = e.k; pintar(); }, recibe: (e) => cambiarRecibe(e.k), invitar,
+  avisa: async (e) => { if (await guardar({ ajustes: { grupo: { ...S.ajustes.grupo, avisa: !!e.k } } })) pintar(); },
+  'quitar-miembro': (e) => {
+    const m = S.ajustes.grupoDatos.miembros.find((x) => x.id === e.id);
+    abrirHoja('confirmar', { titulo: `¿Quitar a ${esc(m.apodo)}?`, texto: 'Desaparece del ranking. Sus registros siguen en su móvil. Si conserva el código, puede volver a entrar.', si: 'Quitar', peligro: true, fn: async () => {
+      const g = S.ajustes.grupo;
+      try { await G.api('DELETE', `/${g.codigo}/miembros/${m.id}`, null, g); await sincronizar(); avisar(`${esc(m.apodo)} ya no está en el grupo`); } catch (err) { avisar(esc(err.message), { error: true }); }
+    } });
+  },
+  'salir-grupo': () => abrirHoja('confirmar', { titulo: '¿Salir del grupo?', texto: 'Se borran del servidor tu apodo y tus totales. Tus registros se quedan en este móvil.', si: 'Salir', peligro: true, fn: async () => {
+    const g = S.ajustes.grupo;
+    try { await G.api('DELETE', `/${g.codigo}/yo`, null, g); } catch (err) { if (err.estado !== 401) return avisar('No has salido del grupo', { detalle: err.message, error: true }); }
+    await olvidarGrupo(); avisar('Has salido del grupo');
+  } }),
   exportar, importar: () => $('#archivo').click(), 'importar-ya': (e) => importarYa(e.modo),
   'posponer-copia': async () => { if (await guardar({ ajustes: { copiaPospuesta: F.sumarDias(S.hoy, 3) } })) pintar(); },
   'borrar-pruebas': borrarPruebas,
@@ -623,12 +771,12 @@ async function arrancar() {
   if (!S.ajustes.instalada) await guardar({ ajustes: { instalada: S.hoy } });
   pintar();
   revisarLogros(true);
-  serviceWorker(); proteger();
+  serviceWorker(); proteger(); sincronizar();
   setInterval(revisarNoche, 30000);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
     revisarNoche();
-    if (!hoja()) { try { await recargar(); if (!hoja()) pintar(); } catch (e) { console.error(e); } }
+    if (!hoja()) { try { await recargar(); if (!hoja()) pintar(); sincronizar(); } catch (e) { console.error(e); } }
   });
 }
 arrancar();
