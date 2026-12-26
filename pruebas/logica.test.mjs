@@ -28,11 +28,13 @@ test('semanas en lunes, meses y años', () => {
 test('totales y gasto', () => {
   assert.deepEqual(C.totales([r('2027-01-01', { cantidad: 3, precio: 180 }), r('2027-01-02')]), { unidades: 4, centimos: 540, sinPrecio: 1 });
 });
-test('rachas: la noche en curso no suma, pero sí corta', () => {
-  const regs = [r('2027-01-03'), r('2027-01-08')];
-  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-08'), { secos: 6, cerrados: 7, actual: 0, mejor: 4 });
-  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-11'), { secos: 8, cerrados: 10, actual: 2, mejor: 4 });
-  assert.deepEqual(C.rachas([], '2027-01-01', '2027-01-01'), { secos: 0, cerrados: 0, actual: 0, mejor: 0 });
+test('rachas: días seguidos bebiendo; hoy suma si hay algo y no corta hasta que acaba', () => {
+  const regs = ['03', '04', '05', '07', '08'].map((d) => r(`2027-01-${d}`));
+  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-08'), { secos: 3, cerrados: 7, actual: 2, larga: 3 }); // hoy ya hay algo
+  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-09'), { secos: 3, cerrados: 8, actual: 2, larga: 3 }); // hoy aún no: sigue viva
+  assert.deepEqual(C.rachas(regs, '2027-01-01', '2027-01-10'), { secos: 4, cerrados: 9, actual: 0, larga: 3 }); // pasó una noche sin beber
+  assert.deepEqual(C.rachas([r('2027-01-01', { cantidad: 9 })], '2027-01-01', '2027-01-01'), { secos: 0, cerrados: 0, actual: 1, larga: 1 });
+  assert.deepEqual(C.rachas([], '2027-01-01', '2027-01-01'), { secos: 0, cerrados: 0, actual: 0, larga: 0 });
 });
 test('los días sin beber del periodo no cuentan futuros ni días de antes de empezar', () => {
   const x = C.rachas([r('2027-02-02')], '2027-01-01', '2027-02-05', '2027-02-01', '2027-02-28');
@@ -43,9 +45,9 @@ test('la temporada 2027 empieza el 26 de diciembre y no se corta en enero', () =
   assert.deepEqual(F.periodo('anio', '2026-12-25'), { desde: '2026-01-01', hasta: '2026-12-25' }); assert.deepEqual(F.periodo('anio', '2028-01-01'), { desde: '2028-01-01', hasta: '2028-12-31' });
   assert.equal(F.moverPeriodo('anio', '2026-12-28', -1), '2026-01-01'); assert.equal(F.moverPeriodo('anio', '2026-05-05', 1), '2027-01-01'); assert.equal(F.moverPeriodo('anio', '2026-12-28', 1), '2028-01-01');
   const regs = [r('2026-12-20', { cantidad: 50 }), r('2026-12-26', { cantidad: 3 }), r('2026-12-31', { cantidad: 4 })];
-  const dic = C.totalesGrupo(regs, '2027-01-01', '2026-12-26'), ene = C.totalesGrupo(regs, '2027-01-02', '2026-12-26');
-  assert.deepEqual([dic.anio, ene.anio, dic.mes, ene.mes, dic.racha, ene.racha], [7, 7, 7, 0, 4, 4]);
-  assert.equal(C.totalesGrupo(regs, '2026-12-26', '2026-12-26').anio, 0);
+  const dic = C.totalesGrupo(regs, '2027-01-01'), ene = C.totalesGrupo(regs, '2027-01-02');
+  assert.deepEqual([dic.anio, ene.anio, dic.mes, ene.mes, dic.racha, ene.racha], [7, 7, 7, 0, 1, 1]);
+  assert.equal(C.totalesGrupo(regs, '2026-12-26').anio, 0);
   assert.equal(evaluar(regs, F.INICIO).get('t10').valor, 7);
 });
 test('ranking junta mayúsculas y tildes, y respeta la ñ', () => {
@@ -84,10 +86,10 @@ test('copia: ida y vuelta, y rechaza lo dañado', () => {
   assert.throws(() => leerCopia('hola')); assert.throws(() => leerCopia('{}'));
   assert.throws(() => leerCopia(JSON.stringify(crearCopia({ registros: [r('2027-02-30')], bebidas: DE_SERIE, ajustes: {} }))));
 });
-test('totales del grupo: sin la noche en curso y la racha desde que usas la app', () => {
-  const regs = [r('2026-12-31', { cantidad: 9 }), r('2027-02-20', { cantidad: 2, sitio: 'Bar' }), r('2027-03-02', { bebida: 'vino', sitio: 'bar' }), r('2027-03-05', { cantidad: 7 })];
-  assert.deepEqual(C.totalesGrupo(regs, '2027-03-05', '2027-02-18'), { hasta: '2027-03-04', mes: 1, anio: 12, sitios: 1, variedad: 2, racha: 50 });
-  assert.equal(C.totalesGrupo([], '2027-03-05', '2027-03-01').racha, 4);
+test('totales del grupo: sin la noche en curso, y la racha en días seguidos bebiendo', () => {
+  const regs = [r('2026-12-31', { cantidad: 9 }), r('2027-02-20', { cantidad: 2, sitio: 'Bar' }), r('2027-03-01', { cantidad: 1 }), r('2027-03-02', { bebida: 'vino', sitio: 'bar' }), r('2027-03-05', { cantidad: 7 })];
+  assert.deepEqual(C.totalesGrupo(regs, '2027-03-05'), { hasta: '2027-03-04', mes: 2, anio: 13, sitios: 1, variedad: 2, racha: 2 });
+  assert.equal(C.totalesGrupo([], '2027-03-05').racha, 0);
 });
 test('clasificar: empates comparten puesto y los datos de otro mes no cuentan', async () => {
   const { clasificar } = await import('../js/grupo.js');

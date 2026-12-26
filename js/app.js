@@ -273,8 +273,8 @@ function vistaResumen() {
       ${humo ? `<div><b>${humo}</b><span>${humo === 1 ? 'cigarro' : 'cigarros'}, ${C.euros(C.totales(todo.filter(aparte)).centimos)}</span></div>` : ''}</section>
     ${grafico(regs, S.tipo, desde, hasta)}
     ${S.tipo !== 'anio' ? barraLimite(S.tipo, S.fecha) || '<button class="enlace" data-a="hoja" data-hoja="limites">Poner un límite</button>' : ''}
-    <section class="panel"><h2>Racha sin beber</h2><div class="rachas"><div><b>${r.actual}</b><span>racha actual</span></div><div><b>${r.mejor}</b><span>mejor racha</span></div></div>
-      <p class="pie-nota">En días, desde el ${F.cortoAnio(ini)}. La noche de hoy suma cuando acaba, a las 6:00.</p></section>
+    <section class="panel"><h2>Racha bebiendo</h2><div class="rachas"><div><b>${r.actual}</b><span>racha actual</span></div><div><b>${r.larga}</b><span>racha más larga</span></div></div>
+      <p class="pie-nota">En días seguidos, desde el ${F.cortoAnio(ini)}. Hoy suma en cuanto apuntas algo; si no, la racha se corta a las 6:00.</p></section>
     <section class="panel"><h2>Ranking</h2><div id="ranking">${listaRanking(regs)}</div></section>`;
 }
 
@@ -305,7 +305,7 @@ function vistaGrupo() {
   }
   const datos = S.ajustes.grupoDatos, ayer = F.sumarDias(S.hoy, -1), anio = F.temporada(S.hoy), clase = G.CLASES.find((c) => c.id === S.clase);
   const lista = G.clasificar(datos?.miembros || [], S.clase, ayer), max = Math.max(1, ...lista.map((x) => x.valor));
-  const cual = { mes: `Bebidas en ${F.mesAnio(ayer)}`, anio: `Bebidas en ${anio}`, sitios: `Sitios distintos en ${anio}`, variedad: `Bebidas distintas en ${anio}`, racha: `Mejor racha sin beber de ${anio}` }[S.clase];
+  const cual = { mes: `Bebidas en ${F.mesAnio(ayer)}`, anio: `Bebidas en ${anio}`, sitios: `Sitios distintos en ${anio}`, variedad: `Bebidas distintas en ${anio}`, racha: `Más días seguidos bebiendo en ${anio}` }[S.clase];
   const sinPermiso = g.recibe !== 'no' && G.permiso() !== 'granted';
   v.innerHTML = `<header class="cab"><h1>${esc(datos?.nombre || g.nombre)}</h1></header>
     <div class="segmentos cinco" role="group" aria-label="Clasificación">${G.CLASES.map((c) => `<button data-a="clase" data-k="${c.id}" aria-pressed="${S.clase === c.id}">${c.nombre}</button>`).join('')}</div>
@@ -331,7 +331,7 @@ async function sincronizar() {
   if (!SERVIDOR || !g || sincronizando) return;
   sincronizando = true;
   try {
-    const totales = C.totalesGrupo(bebido(S.registros), S.hoy, S.ajustes.instalada), cambios = {};
+    const totales = C.totalesGrupo(bebido(S.registros), S.hoy), cambios = {};
     if (JSON.stringify(totales) !== g.enviado) cambios.totales = totales;
     if (g.recibe !== 'no' && G.permiso() === 'granted') { // el sistema puede renovar la dirección de avisos
       try { const s = await G.suscribir(g.publica); if (s.endpoint !== g.endpoint) cambios.suscripcion = s; } catch (e) { console.warn('avisos', e); }

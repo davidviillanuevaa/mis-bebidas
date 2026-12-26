@@ -40,30 +40,28 @@ export function ranking(regs, campo) {
     .sort((a, b) => b.unidades - a.unidades || b.noches - a.noches || String(a.nombre).localeCompare(b.nombre, 'es'));
 }
 
-// La noche en curso no suma como "sin beber" hasta que acaba (6:00), pero sí corta la racha si ya hay algo.
+// Racha: noches seguidas con algo apuntado. La noche en curso suma en cuanto apuntas, y no corta la racha hasta que acaba (6:00).
 export function rachas(regs, inicio, hoy, desde = inicio, hasta = hoy) {
   const n = porNoche(regs);
-  let secos = 0, cerrados = 0, actual = 0, mejor = 0;
+  let secos = 0, cerrados = 0, actual = 0, larga = 0;
   for (let f = inicio; f < hoy; f = sumarDias(f, 1)) {
     const seco = !n.get(f);
-    actual = seco ? actual + 1 : 0;
-    if (actual > mejor) mejor = actual;
+    actual = seco ? 0 : actual + 1;
+    if (actual > larga) larga = actual;
     if (f >= desde && f <= hasta) { cerrados++; if (seco) secos++; }
   }
-  if (n.get(hoy)) actual = 0;
-  return { secos, cerrados, actual, mejor };
+  if (n.get(hoy)) { actual++; if (actual > larga) larga = actual; }
+  return { secos, cerrados, actual, larga };
 }
 
 // Totales que ve el grupo: solo noches cerradas, nunca lo que llevas esta noche.
-export function totalesGrupo(regs, hoy, instalada) {
+export function totalesGrupo(regs, hoy) {
   const hasta = sumarDias(hoy, -1), desde = hasta < INICIO ? INICIO : inicioTemporada(hasta);
   const r = entre(regs, desde, hasta);
-  // La racha cuenta desde que usas la app, para que quien llegue tarde no gane con días vacíos.
-  const primera = r.reduce((m, x) => (x.noche < m ? x.noche : m), instalada || hoy);
   return {
     hasta, mes: totales(r.filter((x) => x.noche.slice(0, 7) === hasta.slice(0, 7))).unidades, anio: totales(r).unidades,
     sitios: new Set(r.filter((x) => x.sitio).map((x) => clave(x.sitio))).size, variedad: new Set(r.map((x) => x.bebida)).size,
-    racha: rachas(r, primera < desde ? desde : primera, hoy).mejor,
+    racha: rachas(r, desde, hoy).larga,
   };
 }
 

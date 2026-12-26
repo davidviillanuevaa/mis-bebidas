@@ -158,7 +158,7 @@ small { font-size: 14px; }
 .panel > h2 { font-size: 19px; margin-bottom: 10px; }
 .panel > p:not(.pie-nota) { color: var(--txt2); margin-bottom: 12px; }
 .rachas { display: grid; grid-template-columns: 1fr 1fr; }
-.rachas b { display: block; font: 400 40px/1.1 "Tilt Neon"; color: #c9ffea; text-shadow: 0 0 16px rgb(77 240 180 / .5); }
+.rachas b { display: block; font: 400 40px/1.1 "Tilt Neon"; color: #ffe3ae; text-shadow: 0 0 16px rgb(255 181 46 / .5); }
 .rachas span { color: var(--txt2); }
 .ranking { margin-top: 8px; }
 .ranking li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 50px; padding-bottom: 6px; }
