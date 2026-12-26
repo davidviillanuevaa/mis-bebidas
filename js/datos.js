@@ -6,7 +6,7 @@
 import { esFecha, esHora } from './fechas.js';
 
 const NOMBRE = 'penultima';
-const VERSION = 3;
+const VERSION = 4;
 let abierta = null;
 
 export const DE_SERIE = [
@@ -17,8 +17,7 @@ export const DE_SERIE = [
   { id: 'chupito', nombre: 'Chupito', icono: 'chupito', color: 'violeta', precio: 200 },
   { id: 'jager', nombre: 'Jägerbomb', icono: 'bomba', color: 'naranja', precio: 800 },
   { id: 'previa', nombre: 'Copa de previa', icono: 'plastico', color: 'menta', precio: 150 },
-  { id: 'cigarro', nombre: 'Cigarro', icono: 'cigarro', color: 'crema', precio: 32.5, aparte: true }, // cajetilla de 20 a 6,50 €
-  { id: 'discoteca', nombre: 'Copa discoteca', icono: 'balon', color: 'violeta', precio: null },
+  { id: 'cigarro', nombre: 'Cigarro', icono: 'cigarro', color: 'crema', precio: 32, aparte: true }, // cajetilla de 20 a 6,50 €
 ].map((b, i) => ({ ...b, orden: i, precios: {}, borrada: false }));
 
 // Bebidas de serie que no están (ni borradas), colocadas al final
@@ -39,18 +38,19 @@ function abrir() {
         DE_SERIE.forEach((x) => b.put(x));
         db.createObjectStore('ajustes', { keyPath: 'clave' });
       }
-      if (ev.oldVersion === 1 || ev.oldVersion === 2) { // v2: precios de serie donde no había. v3: previa a 1,50 €. En ambas, bebidas de serie nuevas
-        const b = pet.transaction.objectStore('bebidas'), q = b.getAll();
+      if (ev.oldVersion >= 1 && ev.oldVersion < 4) {
+        // v2: precios de serie donde no había. v3: previa a 1,50 €. v4: cigarro a 0,32 € y fuera copa discoteca.
+        const b = pet.transaction.objectStore('bebidas'), q = b.getAll(), v = ev.oldVersion;
         q.onsuccess = () => {
           for (const x of q.result) {
             const s = DE_SERIE.find((d) => d.id === x.id);
-            if (!s) continue;
-            if ((ev.oldVersion === 1 && x.precio == null) || (x.id === 'previa' && x.precio === 0)) b.put({ ...x, precio: s.precio });
+            if (x.id === 'discoteca') b.put({ ...x, borrada: true }); // se quita de la barra; lo apuntado se queda
+            else if (s && ((v === 1 && x.precio == null) || (v < 3 && x.id === 'previa' && x.precio === 0) || (x.id === 'cigarro' && x.precio === 32.5))) b.put({ ...x, precio: s.precio });
           }
           faltan(q.result).forEach((x) => b.put(x));
         };
       }
-      // Próximas versiones: if (ev.oldVersion < 4) { …solo añadir… }
+      // Próximas versiones: if (ev.oldVersion < 5) { …solo añadir… }
     };
     pet.onsuccess = () => {
       const db = pet.result;

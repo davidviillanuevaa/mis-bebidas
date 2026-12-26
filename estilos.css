@@ -115,6 +115,8 @@ small { font-size: 14px; }
 .nav-per h2 { font-size: 20px; text-align: center; }
 .nav-per button { width: 48px; height: 48px; display: grid; place-items: center; }
 
+.nav-per .desde { display: block; font-weight: 500; color: var(--txt2); }
+
 /* calendario */
 .dias-sem, .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .dias-sem span { text-align: center; color: var(--txt2); font-size: 14px; padding-bottom: 4px; }

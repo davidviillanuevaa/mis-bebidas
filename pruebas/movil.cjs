@@ -38,7 +38,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   // --- primer arranque, en pruebas de 2026
   await pagina('2026-12-26T22:15:00+01:00');
   await p.goto(URL_); await cartel('cana').waitFor(); await sinDesborde('barra');
-  assert.equal(await p.locator(`#vista .carteles ${a('apuntar')}`).count(), 9);
+  assert.equal(await p.locator(`#vista .carteles ${a('apuntar')}`).count(), 8);
   await foto('01-barra-vacia');
   await cartel('cana').tap(); await espera(1); await aviso('Caña en la cuenta');
   await p.locator('#logro.visible', { hasText: 'Se abre la barra' }).waitFor(); await foto('02-un-toque');
@@ -72,7 +72,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   await p.locator(a('nueva-bebida')).tap(); await p.fill('#f-nombre', '<b>Vermut</b>'); await p.fill('#f-precio', '3'); await p.locator('[data-v="balon"]').tap(); await p.locator('[data-v="crema"]').tap(); await foto('05-crear-bebida'); await pie('Guardar');
   await p.locator('.cartel', { hasText: '<b>Vermut</b>' }).tap(); await espera(1);
   await ir('ajustes'); await p.locator(a('editar-bebida'), { hasText: 'Vermut' }).tap(); await p.fill('#f-nombre', 'Vermut'); await pie('Guardar'); await aviso('Guardado');
-  await p.locator(a('editar-bebida'), { hasText: 'Vermut' }).tap(); await p.locator(a('mover-bebida')).first().tap(); await aviso('puesto 9'); await pie('Borrar'); await aviso('Lo que ya tenías apuntado se queda');
+  await p.locator(a('editar-bebida'), { hasText: 'Vermut' }).tap(); await p.locator(a('mover-bebida')).first().tap(); await aviso('puesto 8'); await pie('Borrar'); await aviso('Lo que ya tenías apuntado se queda');
   await ir('barra'); assert.equal(await p.locator('.cartel', { hasText: 'Vermut' }).count(), 0); assert.match(await p.locator('#ticket').textContent(), /Vermut/);
   await p.locator(a('nueva-bebida')).tap(); await p.fill('#f-nombre', 'vermut'); await pie('Guardar'); await p.locator('.cartel', { hasText: 'vermut' }).waitFor();
   assert.equal(await p.locator('.cartel.on', { hasText: 'vermut' }).count(), 1); paso('crear, editar, mover, borrar y recuperar bebidas sin perder historial');
@@ -99,7 +99,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   // --- resumen y logros
   await ir('resumen'); assert.equal(await p.locator('.grande b').textContent(), '12'); await sinDesborde('resumen'); await foto('09-resumen-semana', true);
   await p.locator(a('tipo') + '[data-k="mes"]').tap(); assert.equal(await p.locator('.grande b').textContent(), '13'); await p.locator('[data-k="sitio"]').tap(); assert.match(await p.locator('#ranking').textContent(), /Bar Pepe/); await sinDesborde('mes'); await foto('10-resumen-mes', true);
-  await p.locator(a('tipo') + '[data-k="anio"]').tap(); assert.equal(await p.locator('.grafico button').count(), 12); await foto('11-resumen-anio');
+  await p.locator(a('tipo') + '[data-k="anio"]').tap(); assert.equal(await p.locator('.grafico button').count(), 13); await foto('11-resumen-anio');
   await ir('logros'); assert.ok(await p.locator('.letreros .on').count() >= 2); await sinDesborde('logros'); await foto('12-logros', true); await ir('ajustes'); await sinDesborde('ajustes'); await foto('13-ajustes', true); paso('resumen, ranking y logros');
 
   // --- copia: exportar, importar
@@ -125,10 +125,10 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   // --- 2027: recordatorio y borrar pruebas
   await reloj('2027-01-28T21:00:00+01:00'); await p.reload(); await ir('barra'); await p.locator('.nota', { hasText: 'Toca copia' }).waitFor(); await foto('15-recordatorio'); await p.locator(a('posponer-copia')).tap(); await p.locator('.nota').waitFor({ state: 'detached' });
   await cartel('cana').tap(); await espera(1);
-  await ir('logros'); assert.equal(await p.locator('.letreros .on').count(), 1);
-  await ir('resumen'); await p.locator(a('tipo') + '[data-k="anio"]').tap(); assert.match(await p.locator('.cifras').textContent(), /27de 27 días sin beber/); 
+  await ir('logros'); assert.ok(await p.locator('.letreros .on').count() >= 3); // lo de diciembre sigue en enero
+  await ir('resumen'); await p.locator(a('tipo') + '[data-k="anio"]').tap(); assert.match(await p.locator('.cifras').textContent(), /30de 33 días sin beber/); 
   await ir('ajustes'); await p.locator(a('borrar-pruebas')).tap(); await foto('16-borrar-pruebas'); await pie('Cancelar'); assert.equal((await bd()).length, antes + 2);
-  await p.locator(a('borrar-pruebas')).tap(); await pie('Borrar'); await aviso('Pruebas borradas'); r = await bd(); assert.deepEqual(r.map((x) => x.noche), ['2027-01-28']); await p.reload(); assert.equal((await bd()).length, 1); assert.ok(await p.locator('.cartel').count() > 9); paso('recordatorio mensual y borrado de pruebas; 2027 intacto');
+  await p.locator(a('borrar-pruebas')).tap(); await pie('Borrar'); await aviso('Pruebas borradas'); r = await bd(); assert.equal(r.length, antes + 1); assert.ok(r.every((x) => x.noche >= '2026-12-26')); await p.reload(); assert.equal((await bd()).length, antes + 1); assert.ok(await p.locator('.cartel').count() > 8); paso('recordatorio mensual; lo del 26 de diciembre en adelante no se borra ni se reinicia');
   await ir('ajustes'); await p.setInputFiles('#archivo', copia); await p.locator('[data-modo="sustituir"]').tap(); await pie('Sustituir'); await aviso('Copia restaurada'); assert.equal((await bd()).length, antes); paso('restaurar copia completa');
 
   // --- móvil pequeño y aviso de instalación en Safari

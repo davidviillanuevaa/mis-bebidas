@@ -36,7 +36,7 @@ const cuentaTxt = (regs) => {
 };
 const activas = () => S.bebidas.filter((b) => !b.borrada).sort((a, b) => a.orden - b.orden);
 const deNoche = (n) => C.ordenar(S.registros.filter((r) => r.noche === n));
-const inicio = () => C.inicioCuenta(S.registros, S.hoy, S.ajustes.instalada);
+const inicio = () => F.INICIO;
 const precioDe = (b, sitio) => b.precios?.[C.clave(sitio || '')] ?? b.precio ?? null;
 function contexto(noche) {
   const c = S.ajustes.contexto;
@@ -48,7 +48,7 @@ const limiteDe = (tipo, f = S.hoy) => {
   const { desde, hasta } = F.periodo(tipo, f);
   return C.estadoLimite(C.totales(bebido(C.entre(S.registros, desde, hasta))).unidades, tipo === 'semana' ? S.ajustes.limiteSemana : S.ajustes.limiteMes);
 };
-const pruebas = () => S.registros.filter((r) => r.noche < F.INICIO_2027);
+const pruebas = () => S.registros.filter((r) => r.noche < F.INICIO);
 
 // ---------- guardar ----------
 async function guardar(cambios) {
@@ -266,7 +266,7 @@ function vistaResumen() {
   const ini = inicio(), r = C.rachas(bebido(S.registros), ini, S.hoy, desde, hasta), actual = S.hoy <= hasta;
   $('#vista').innerHTML = `<header class="cab"><h1>Resumen</h1></header>
     <div class="segmentos" role="group" aria-label="Periodo">${[['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([k, n]) => `<button data-a="tipo" data-k="${k}" aria-pressed="${S.tipo === k}">${n}</button>`).join('')}</div>
-    <div class="nav-per"><button data-a="periodo" data-n="-1" aria-label="Anterior">${icono('izq')}</button><h2 aria-live="polite">${mayus(F.tituloPeriodo(S.tipo, S.fecha))}</h2><button data-a="periodo" data-n="1" aria-label="Siguiente" ${actual ? 'disabled' : ''}>${icono('der')}</button></div>
+    <div class="nav-per"><button data-a="periodo" data-n="-1" aria-label="Anterior">${icono('izq')}</button><h2 aria-live="polite">${mayus(F.tituloPeriodo(S.tipo, S.fecha))}${S.tipo === 'anio' && desde === F.INICIO ? '<small class="desde">desde el 26 dic 2026</small>' : ''}</h2><button data-a="periodo" data-n="1" aria-label="Siguiente" ${actual ? 'disabled' : ''}>${icono('der')}</button></div>
     <section class="cifras"><div class="grande"><b>${t.unidades}</b><span>${t.unidades === 1 ? 'bebida' : 'bebidas'}</span></div>
       <div><b>${C.euros(t.centimos)}</b><span>${t.sinPrecio ? `gastado, ${t.sinPrecio} sin precio` : 'gastado'}</span></div>
       <div><b>${r.cerrados ? r.secos : '–'}</b><span>${r.cerrados ? `de ${plural(r.cerrados, 'día', 'días')} sin beber` : 'días sin beber'}</span></div>
@@ -290,7 +290,7 @@ function vistaLogros() {
     return `<li class="${fecha ? 'on' : ''}"><span class="letrero">${ICONO_LOGRO[l.id] ? icono(ICONO_LOGRO[l.id]) : l.id === 'siempre' ? '×100' : l.meta}</span><b>${l.nombre}</b><small>${l.texto}</small>
       ${fecha ? `<small class="fecha">${F.corto(fecha)}</small>` : `<span class="mini" role="img" aria-label="${v} de ${l.meta}"><i style="width:${(v / l.meta) * 100}%"></i></span><small class="fecha">${v} de ${l.meta}</small>`}</li>`;
   }).join('')}</ul></section>`).join('')}
-    <p class="pie-nota">Cuentan desde el ${F.cortoAnio(ini)}, sumando todo el año. Ninguno depende de cuánto bebas en una noche.</p>`;
+    <p class="pie-nota">Cuentan desde el ${F.cortoAnio(ini)} y no se reinician en enero. Ninguno depende de cuánto bebas en una noche.</p>`;
 }
 
 // ---------- vista: grupo ----------
@@ -303,9 +303,9 @@ function vistaGrupo() {
       <section class="panel"><h2>Qué verán de ti</h2><p>Tu apodo, tus totales de noches ya acabadas y, si quieres, un aviso cuando apuntes algo.</p><p>Nunca los sitios, los precios ni con quién estabas.</p></section>`;
     return;
   }
-  const datos = S.ajustes.grupoDatos, ayer = F.sumarDias(S.hoy, -1), clase = G.CLASES.find((c) => c.id === S.clase);
+  const datos = S.ajustes.grupoDatos, ayer = F.sumarDias(S.hoy, -1), anio = F.temporada(S.hoy), clase = G.CLASES.find((c) => c.id === S.clase);
   const lista = G.clasificar(datos?.miembros || [], S.clase, ayer), max = Math.max(1, ...lista.map((x) => x.valor));
-  const cual = { mes: `Bebidas en ${F.mesAnio(ayer)}`, anio: `Bebidas en ${ayer.slice(0, 4)}`, sitios: `Sitios distintos en ${ayer.slice(0, 4)}`, variedad: `Bebidas distintas en ${ayer.slice(0, 4)}`, racha: `Mejor racha sin beber de ${ayer.slice(0, 4)}` }[S.clase];
+  const cual = { mes: `Bebidas en ${F.mesAnio(ayer)}`, anio: `Bebidas en ${anio}`, sitios: `Sitios distintos en ${anio}`, variedad: `Bebidas distintas en ${anio}`, racha: `Mejor racha sin beber de ${anio}` }[S.clase];
   const sinPermiso = g.recibe !== 'no' && G.permiso() !== 'granted';
   v.innerHTML = `<header class="cab"><h1>${esc(datos?.nombre || g.nombre)}</h1></header>
     <div class="segmentos cinco" role="group" aria-label="Clasificación">${G.CLASES.map((c) => `<button data-a="clase" data-k="${c.id}" aria-pressed="${S.clase === c.id}">${c.nombre}</button>`).join('')}</div>
@@ -417,8 +417,8 @@ function vistaAjustes() {
     <section class="panel"><h2>Límites</h2><ul class="filas"><li><button data-a="hoja" data-hoja="limites"><span>Semanal</span><em>${a.limiteSemana || 'Sin límite'}</em>${icono('der', 'fl')}</button></li><li><button data-a="hoja" data-hoja="limites"><span>Mensual</span><em>${a.limiteMes || 'Sin límite'}</em>${icono('der', 'fl')}</button></li></ul></section>
     <section class="panel"><h2>Copia de seguridad</h2><p>${a.ultimaCopia ? `Última copia: ${F.cortoAnio(a.ultimaCopia)}.` : 'Aún no has hecho ninguna copia.'} Es la única forma de recuperar tus registros si pierdes el móvil o quitas la app.</p>
       <div class="dos"><button class="boton lleno" data-a="exportar">Exportar</button><button class="boton" data-a="importar">Importar</button></div></section>
-    <section class="panel"><h2>Pruebas</h2><p>${p.length ? `Tienes ${plural(p.length, 'registro', 'registros')} de antes de 2027.` : 'No hay registros de antes de 2027.'}</p>
-      <button class="boton peligro" data-a="borrar-pruebas" ${p.length ? '' : 'disabled'}>Borrar pruebas de antes de 2027</button></section>
+    <section class="panel"><h2>Pruebas</h2><p>${p.length ? `Tienes ${plural(p.length, 'registro', 'registros')} de antes del 26 de diciembre de 2026.` : 'No hay registros de antes del 26 de diciembre de 2026.'} Desde esa noche todo cuenta y no se borra.</p>
+      <button class="boton peligro" data-a="borrar-pruebas" ${p.length ? '' : 'disabled'}>Borrar lo anterior al 26 de diciembre</button></section>
     <section class="panel"><h2>La app</h2><ul class="filas quietas">
       <li><span>Almacenamiento</span><em>${S.protegido ? 'Protegido' : S.protegido === false ? (instalada() ? 'Sin garantía del sistema' : 'Se protege al instalarla') : 'Comprobando'}</em></li>
       <li><span>Registros guardados</span><em>${S.registros.length}</em></li><li><span>Versión</span><em>${esc(S.version || 'sin instalar')}</em></li></ul>
@@ -474,7 +474,7 @@ const HOJAS = {
   bebida(d) {
     return { titulo: d.nuevo ? 'Crear bebida' : 'Editar bebida', cuerpo: `
       <div class="campo"><label for="f-nombre">Nombre</label><input id="f-nombre" data-campo="nombre" value="${esc(d.nombre)}" maxlength="24" autocomplete="off" autocapitalize="sentences" placeholder="Sidra" enterkeyhint="done"></div>
-      <div class="campo"><label for="f-precio">${d.aparte ? 'Precio de cada uno (€)' : 'Precio habitual (€)'}</label><input id="f-precio" data-campo="precio" inputmode="decimal" value="${esc(d.precio)}" placeholder="Sin precio" autocomplete="off" enterkeyhint="done">${d.aparte ? '<p class="pie-nota">Una cajetilla de 20 a 6,50 € sale a 0,325 € el cigarro. Suma al gasto, pero no cuenta como bebida.</p>' : ''}</div>
+      <div class="campo"><label for="f-precio">${d.aparte ? 'Precio de cada uno (€)' : 'Precio habitual (€)'}</label><input id="f-precio" data-campo="precio" inputmode="decimal" value="${esc(d.precio)}" placeholder="Sin precio" autocomplete="off" enterkeyhint="done">${d.aparte ? '<p class="pie-nota">Una cajetilla de 20 a 6,50 € sale a unos 0,32 € el cigarro. Suma al gasto, pero no cuenta como bebida.</p>' : ''}</div>
       <div class="campo"><span class="et">Dibujo</span><div class="rejilla" style="--c:var(--${colorDe(d.color)})">${ICONOS_BEBIDA.map((i) => `<button type="button" data-a="elige-icono" data-v="${i}" aria-label="${NOMBRE_ICONO[i]}" aria-pressed="${d.icono === i}">${icono(i)}</button>`).join('')}</div></div>
       <div class="campo"><span class="et">Color del neón</span><div class="rejilla colores">${Object.entries(COLORES).map(([k, n]) => `<button type="button" data-a="elige-color" data-v="${k}" style="--c:var(--${k})" aria-label="${n}" aria-pressed="${d.color === k}"><i></i></button>`).join('')}</div></div>
       ${d.nuevo ? '' : `<div class="campo"><span class="et">Posición en la barra</span><div class="dos"><button type="button" class="boton" data-a="mover-bebida" data-n="-1">Antes</button><button type="button" class="boton" data-a="mover-bebida" data-n="1">Después</button></div></div>`}`,
@@ -643,11 +643,11 @@ function borrarPruebas() {
   const p = pruebas();
   abrirHoja('confirmar', {
     titulo: '¿Borrar las pruebas?', peligro: true, si: `Borrar ${p.length}`,
-    texto: `Se ${p.length === 1 ? 'borra 1 registro' : `borran ${p.length} registros`} de antes de 2027 y no se puede deshacer. Incluye la Nochevieja de 2026 hasta las 6:00 del 1 de enero. Tus bebidas, precios y límites se quedan.`,
+    texto: `Se ${p.length === 1 ? 'borra 1 registro' : `borran ${p.length} registros`} de antes del 26 de diciembre de 2026 y no se puede deshacer. Lo apuntado desde esa noche, tus bebidas, precios y límites se quedan.`,
     fn: async () => {
       const ajustes = { instalada: S.hoy };
-      if (S.ajustes.contexto?.noche < F.INICIO_2027) ajustes.contexto = null;
-      const usados = new Set(S.registros.filter((r) => r.noche >= F.INICIO_2027).map((r) => C.clave(r.sitio)));
+      if (S.ajustes.contexto?.noche < F.INICIO) ajustes.contexto = null;
+      const usados = new Set(S.registros.filter((r) => r.noche >= F.INICIO).map((r) => C.clave(r.sitio)));
       const bebidas = S.bebidas.map((b) => ({ ...b, precios: Object.fromEntries(Object.entries(b.precios || {}).filter(([k]) => usados.has(k))) }));
       if (!(await guardar({ borrar: p.map((r) => r.id), ajustes, bebidas }))) return;
       pintar(); revisarLogros(true); avisar('Pruebas borradas');

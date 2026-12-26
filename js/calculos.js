@@ -1,4 +1,4 @@
-import { INICIO_2027, sumarDias, diasEntre, momento } from './fechas.js';
+import { INICIO, inicioTemporada, sumarDias, diasEntre, momento } from './fechas.js';
 
 // Clave para comparar nombres: "bar pepe" y "Bar Pepe" son el mismo sitio. La ñ se respeta.
 export const clave = (s) => String(s).normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -40,13 +40,6 @@ export function ranking(regs, campo) {
     .sort((a, b) => b.unidades - a.unidades || b.noches - a.noches || String(a.nombre).localeCompare(b.nombre, 'es'));
 }
 
-// Desde cuándo se cuentan días sin beber, rachas y logros.
-// En 2027 siempre es el 1 de enero; antes, el primer día de pruebas.
-export function inicioCuenta(regs, hoy, instalada) {
-  if (hoy >= INICIO_2027) return INICIO_2027;
-  return regs.reduce((min, r) => (r.noche < min ? r.noche : min), instalada && instalada < hoy ? instalada : hoy);
-}
-
 // La noche en curso no suma como "sin beber" hasta que acaba (6:00), pero sí corta la racha si ya hay algo.
 export function rachas(regs, inicio, hoy, desde = inicio, hasta = hoy) {
   const n = porNoche(regs);
@@ -63,14 +56,14 @@ export function rachas(regs, inicio, hoy, desde = inicio, hasta = hoy) {
 
 // Totales que ve el grupo: solo noches cerradas, nunca lo que llevas esta noche.
 export function totalesGrupo(regs, hoy, instalada) {
-  const hasta = sumarDias(hoy, -1), anio = `${hasta.slice(0, 4)}-01-01`;
-  const r = entre(regs, hoy >= INICIO_2027 ? anio : '0000-01-01', hasta);
+  const hasta = sumarDias(hoy, -1), desde = hasta < INICIO ? INICIO : inicioTemporada(hasta);
+  const r = entre(regs, desde, hasta);
   // La racha cuenta desde que usas la app, para que quien llegue tarde no gane con días vacíos.
   const primera = r.reduce((m, x) => (x.noche < m ? x.noche : m), instalada || hoy);
   return {
     hasta, mes: totales(r.filter((x) => x.noche.slice(0, 7) === hasta.slice(0, 7))).unidades, anio: totales(r).unidades,
     sitios: new Set(r.filter((x) => x.sitio).map((x) => clave(x.sitio))).size, variedad: new Set(r.map((x) => x.bebida)).size,
-    racha: rachas(r, primera < anio && hoy >= INICIO_2027 ? anio : primera, hoy).mejor,
+    racha: rachas(r, primera < desde ? desde : primera, hoy).mejor,
   };
 }
 

@@ -1,5 +1,6 @@
 // Lo único que sale del móvil, y solo si entras en un grupo: apodo, totales y, si lo dejas activo, qué acabas de apuntar.
 import { SERVIDOR } from './config.js';
+import { temporada } from './fechas.js';
 
 export class ErrorGrupo extends Error { constructor(msg, estado) { super(msg); this.estado = estado; } }
 
@@ -47,9 +48,9 @@ export const CLASES = [
 ];
 // ayer = última noche cerrada. Quien no ha abierto la app este mes o este año sale con 0.
 export function clasificar(miembros, clase, ayer) {
-  const largo = clase === 'mes' ? 7 : 4;
+  const tramo = (f) => (clase === 'mes' ? f.slice(0, 7) : temporada(f));
   const l = miembros.map((m) => {
-    const t = m.totales, vale = t && t.hasta.slice(0, largo) === ayer.slice(0, largo);
+    const t = m.totales, vale = t && tramo(t.hasta) === tramo(ayer);
     return { id: m.id, apodo: m.apodo, valor: vale ? t[clase] : 0, hasta: t?.hasta || null, atrasado: !t || t.hasta < ayer };
   }).sort((a, b) => b.valor - a.valor || a.apodo.localeCompare(b.apodo, 'es'));
   l.forEach((x, i) => { x.puesto = i && l[i - 1].valor === x.valor ? l[i - 1].puesto : i + 1; });

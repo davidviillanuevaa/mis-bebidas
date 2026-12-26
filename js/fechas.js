@@ -1,7 +1,10 @@
 // Todas las fechas son texto local ("2027-01-31") y se calculan en UTC,
 // así ni los cambios de hora ni los viajes mueven un registro de noche.
 export const CORTE = 6; // lo que se bebe antes de las 6:00 es de la noche anterior
-export const INICIO_2027 = '2027-01-01';
+// Desde esta noche cuenta todo (logros, rachas, ranking). La temporada 2027 empieza aquí y no se corta el 1 de enero.
+export const INICIO = '2026-12-26';
+export const temporada = (f) => (f >= INICIO && f < '2027-01-01' ? '2027' : f.slice(0, 4));
+export const inicioTemporada = (f) => (temporada(f) === '2027' ? INICIO : `${temporada(f)}-01-01`);
 
 const p2 = (n) => String(n).padStart(2, '0');
 const aUTC = (f) => { const [a, m, d] = f.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d)); };
@@ -30,12 +33,12 @@ export function sumarMeses(f, n) { const [a, m] = f.split('-').map(Number); retu
 export function periodo(tipo, f) {
   if (tipo === 'semana') { const desde = lunesDe(f); return { desde, hasta: sumarDias(desde, 6) }; }
   if (tipo === 'mes') return { desde: `${f.slice(0, 7)}-01`, hasta: finDeMes(f) };
-  return { desde: `${f.slice(0, 4)}-01-01`, hasta: `${f.slice(0, 4)}-12-31` };
+  return { desde: inicioTemporada(f), hasta: temporada(f) === '2026' ? sumarDias(INICIO, -1) : `${temporada(f)}-12-31` };
 }
 export function moverPeriodo(tipo, f, n) {
   if (tipo === 'semana') return sumarDias(lunesDe(f), 7 * n);
   if (tipo === 'mes') return sumarMeses(f, n);
-  return `${+f.slice(0, 4) + n}-01-01`;
+  return `${+temporada(f) + n}-01-01`;
 }
 
 const fmt = (o) => { const x = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', ...o }); return (f) => x.format(aUTC(f)); };
@@ -48,5 +51,5 @@ export const diaMes = (f) => +f.slice(8);
 export function tituloPeriodo(tipo, f) {
   const { desde, hasta } = periodo(tipo, f);
   if (tipo === 'semana') return `${corto(desde)} – ${corto(hasta)}`;
-  return tipo === 'mes' ? mesAnio(desde) : f.slice(0, 4);
+  return tipo === 'mes' ? mesAnio(desde) : temporada(f);
 }

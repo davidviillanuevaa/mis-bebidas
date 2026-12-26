@@ -38,10 +38,15 @@ test('los días sin beber del periodo no cuentan futuros ni días de antes de em
   const x = C.rachas([r('2027-02-02')], '2027-01-01', '2027-02-05', '2027-02-01', '2027-02-28');
   assert.equal(x.cerrados, 4); assert.equal(x.secos, 3);
 });
-test('inicio de la cuenta', () => {
-  assert.equal(C.inicioCuenta([r('2026-12-10')], '2026-12-26', '2026-12-20'), '2026-12-10');
-  assert.equal(C.inicioCuenta([r('2026-12-10')], '2027-01-05', '2026-12-20'), '2027-01-01');
-  assert.equal(C.inicioCuenta([], '2027-03-05', '2027-03-01'), '2027-01-01');
+test('la temporada 2027 empieza el 26 de diciembre y no se corta en enero', () => {
+  assert.deepEqual(F.periodo('anio', '2026-12-28'), { desde: '2026-12-26', hasta: '2027-12-31' }); assert.deepEqual(F.periodo('anio', '2027-06-01'), F.periodo('anio', '2026-12-26'));
+  assert.deepEqual(F.periodo('anio', '2026-12-25'), { desde: '2026-01-01', hasta: '2026-12-25' }); assert.deepEqual(F.periodo('anio', '2028-01-01'), { desde: '2028-01-01', hasta: '2028-12-31' });
+  assert.equal(F.moverPeriodo('anio', '2026-12-28', -1), '2026-01-01'); assert.equal(F.moverPeriodo('anio', '2026-05-05', 1), '2027-01-01'); assert.equal(F.moverPeriodo('anio', '2026-12-28', 1), '2028-01-01');
+  const regs = [r('2026-12-20', { cantidad: 50 }), r('2026-12-26', { cantidad: 3 }), r('2026-12-31', { cantidad: 4 })];
+  const dic = C.totalesGrupo(regs, '2027-01-01', '2026-12-26'), ene = C.totalesGrupo(regs, '2027-01-02', '2026-12-26');
+  assert.deepEqual([dic.anio, ene.anio, dic.mes, ene.mes, dic.racha, ene.racha], [7, 7, 7, 0, 4, 4]);
+  assert.equal(C.totalesGrupo(regs, '2026-12-26', '2026-12-26').anio, 0);
+  assert.equal(evaluar(regs, F.INICIO).get('t10').valor, 7);
 });
 test('ranking junta mayúsculas y tildes, y respeta la ñ', () => {
   const x = C.ranking([r('2027-01-01', { sitio: 'bar pepe', cantidad: 2 }), r('2027-01-02', { sitio: 'Bar Pepé' }), r('2027-01-02', { sitio: 'Peña' }), r('2027-01-02', { sitio: 'Pena' })], 'sitio');
@@ -81,13 +86,14 @@ test('copia: ida y vuelta, y rechaza lo dañado', () => {
 });
 test('totales del grupo: sin la noche en curso y la racha desde que usas la app', () => {
   const regs = [r('2026-12-31', { cantidad: 9 }), r('2027-02-20', { cantidad: 2, sitio: 'Bar' }), r('2027-03-02', { bebida: 'vino', sitio: 'bar' }), r('2027-03-05', { cantidad: 7 })];
-  assert.deepEqual(C.totalesGrupo(regs, '2027-03-05', '2027-02-18'), { hasta: '2027-03-04', mes: 1, anio: 3, sitios: 1, variedad: 2, racha: 9 });
+  assert.deepEqual(C.totalesGrupo(regs, '2027-03-05', '2027-02-18'), { hasta: '2027-03-04', mes: 1, anio: 12, sitios: 1, variedad: 2, racha: 50 });
   assert.equal(C.totalesGrupo([], '2027-03-05', '2027-03-01').racha, 4);
 });
 test('clasificar: empates comparten puesto y los datos de otro mes no cuentan', async () => {
   const { clasificar } = await import('../js/grupo.js');
   const m = (apodo, mes, hasta) => ({ id: apodo, apodo, totales: { hasta, mes, anio: mes } });
   const l = clasificar([m('A', 3, '2027-03-04'), m('B', 9, '2027-02-27'), m('C', 3, '2027-03-02'), { id: 'D', apodo: 'D', totales: null }], 'mes', '2027-03-04');
+  assert.equal(clasificar([m('A', 7, '2026-12-31')], 'anio', '2027-01-04')[0].valor, 7); // aún no ha abierto la app en enero
   assert.deepEqual(l.map((x) => [x.apodo, x.valor, x.puesto]), [['A', 3, 1], ['C', 3, 1], ['B', 0, 3], ['D', 0, 3]]);
 });
 test('precios con décimas de céntimo: 20 cigarros son 6,50 €', () => {
