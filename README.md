@@ -20,7 +20,7 @@ HTML, CSS y JavaScript sin dependencias ni compilación. GitHub Pages sirve la r
 
 ## Grupos (opcional)
 
-`servidor/` es un Worker de Cloudflare: guarda apodos y totales, y envía las notificaciones. No necesita claves ni configuración; cada grupo crea las suyas. Los registros nunca pasan por él.
+`servidor/` es un Worker de Cloudflare: guarda apodos y totales, y envía las notificaciones. No necesita claves ni configuración; cada grupo crea las suyas. Los registros nunca pasan por él. El total con la noche en curso se guarda aparte y no se enseña hasta las 6:00.
 
 - Se despliega importando este repositorio en Cloudflare con `servidor` como directorio raíz.
 - Después: `node herramientas/servidor.mjs https://la-penultima.CUENTA.workers.dev`. Con la dirección vacía, la app oculta los grupos.

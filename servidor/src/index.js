@@ -2,6 +2,7 @@
 // Lo que alguien acaba de apuntar pasa por aquí para avisar y se borra al enviarlo.
 import { DurableObject } from 'cloudflare:workers';
 import { crearClaves, enviar, endpointValido, b64 } from './push.js';
+import { nocheEnCurso, visibles } from './noche.js';
 
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin letras que se confundan
 const MAX_MIEMBROS = 30, MAX_PENDIENTES = 20, MAX_CUERPO = 4096;
@@ -90,11 +91,11 @@ export class Grupo extends DurableObject {
     const mio = `m:${id}`;
 
     if (que === 'GET ') {
-      const todos = await this.miembros();
-      return { nombre: grupo.nombre, creo: todos[0].id === id, miembros: todos.map((m) => ({ id: m.id, apodo: m.apodo, totales: m.totales })) };
+      const todos = await this.miembros(), noche = this.env.NOCHE_PRUEBAS || nocheEnCurso(Date.now());
+      return { nombre: grupo.nombre, creo: todos[0].id === id, miembros: todos.map((m) => ({ id: m.id, apodo: m.apodo, totales: visibles(m, noche) })) };
     }
     if (que === 'PUT yo') {
-      if (cuerpo.totales) yo.totales = leerTotales(cuerpo.totales);
+      if (cuerpo.totales) { yo.totales = leerTotales(cuerpo.totales); yo.proximos = cuerpo.proximos ? leerTotales(cuerpo.proximos) : null; }
       if ('recibe' in cuerpo) yo.recibe = ['todas', 'primera', 'no'].includes(cuerpo.recibe) ? cuerpo.recibe : 'no';
       if ('suscripcion' in cuerpo) {
         const x = cuerpo.suscripcion;
