@@ -309,8 +309,8 @@ function vistaGrupo() {
   const sinPermiso = g.recibe !== 'no' && G.permiso() !== 'granted';
   v.innerHTML = `<header class="cab"><h1>${esc(datos?.nombre || g.nombre)}</h1></header>
     <div class="segmentos cinco" role="group" aria-label="Clasificación">${G.CLASES.map((c) => `<button data-a="clase" data-k="${c.id}" aria-pressed="${S.clase === c.id}">${c.nombre}</button>`).join('')}</div>
-    <section class="panel"><h2>${cual}</h2>${lista.length ? `<ol class="ranking podio">${lista.map((x) => `<li class="${x.id === g.id ? 'yo' : ''}"><span class="puesto">${x.valor ? x.puesto : '–'}</span><span class="r-nom">${esc(x.apodo)}${x.id === g.id ? ' <small>(tú)</small>' : ''}${x.atrasado ? `<small class="viejo">${x.hasta ? `hasta el ${F.corto(x.hasta)}` : 'aún sin datos'}</small>` : ''}</span><span class="r-val"><b>${x.valor}</b> ${x.valor === 1 ? clase.uno : clase.varios}</span><i style="width:${(x.valor / max) * 100}%"></i></li>`).join('')}</ol>` : '<p class="vacio">Cargando el grupo…</p>'}
-      <p class="pie-nota">Se actualiza con las noches ya acabadas, desde las 6:00, cuando cada uno abre su app.${S.sinRed ? ' Ahora no hay conexión: ves lo último que llegó.' : ''}</p></section>
+    <section class="panel"><h2>${cual}</h2>${lista.length ? `<ol class="ranking podio">${lista.map((x) => `<li class="${x.id === g.id ? 'yo' : ''}"><span class="puesto">${x.valor ? x.puesto : '–'}</span><span class="r-nom">${esc(x.apodo)}${x.id === g.id ? ' <small>(tú)</small>' : ''}${x.atrasado ? `<small class="viejo">${x.hasta ? `datos hasta el ${F.corto(x.hasta)}` : 'aún sin datos'}</small>` : ''}</span><span class="r-val"><b>${x.valor}</b> ${x.valor === 1 ? clase.uno : clase.varios}</span><i style="width:${(x.valor / max) * 100}%"></i></li>`).join('')}</ol>` : '<p class="vacio">Cargando el grupo…</p>'}
+      <p class="pie-nota">Cada noche entra en el ranking a las 6:00.${S.sinRed ? ' Ahora no hay conexión: ves lo último que llegó.' : ''}</p></section>
     <section class="panel"><h2>Avisos</h2><p>Recibir un aviso cuando alguien del grupo apunte</p>
       <div class="segmentos" role="group" aria-label="Recibir avisos">${[['todas', 'Cada bebida'], ['primera', 'La primera'], ['no', 'Nada']].map(([k, t]) => `<button data-a="recibe" data-k="${k}" aria-pressed="${g.recibe === k}">${t}</button>`).join('')}</div>
       ${sinPermiso ? '<p class="pie-nota ojo">El móvil no deja mostrar avisos de esta app. Vuelve a elegir una opción o actívalos en Ajustes del iPhone, Notificaciones, La Penúltima.</p>' : ''}
@@ -324,15 +324,19 @@ function vistaGrupo() {
 
 // ---------- grupo: conexión ----------
 const minutosDesde = (r) => (Date.now() - new Date(`${F.fechaReal(r.noche, r.hora)}T${r.hora}`).getTime()) / 60000;
-let relojSinc, sincronizando = false;
-function sincronizarLuego() { if (SERVIDOR && S.ajustes.grupo) { clearTimeout(relojSinc); relojSinc = setTimeout(sincronizar, 2500); } }
+let relojSinc, sincronizando = false, repetir = false;
+function sincronizarLuego() { if (SERVIDOR && S.ajustes.grupo) { clearTimeout(relojSinc); relojSinc = setTimeout(sincronizar, 1000); } }
 async function sincronizar() {
   const g = S.ajustes.grupo;
-  if (!SERVIDOR || !g || sincronizando) return;
+  clearTimeout(relojSinc); relojSinc = 0;
+  if (!SERVIDOR || !g) return;
+  if (sincronizando) { repetir = true; return; }
   sincronizando = true;
   try {
     const totales = C.totalesGrupo(bebido(S.registros), S.hoy), cambios = {};
-    if (JSON.stringify(totales) !== g.enviado) cambios.totales = totales;
+    // proximos: contando esta noche. El servidor lo guarda y lo enseña a las 6:00, aunque no se vuelva a abrir la app.
+    const proximos = C.totalesGrupo(bebido(S.registros), F.sumarDias(S.hoy, 1)), enviado = JSON.stringify([totales, proximos]);
+    if (enviado !== g.enviado) Object.assign(cambios, { totales, proximos });
     if (g.recibe !== 'no' && G.permiso() === 'granted') { // el sistema puede renovar la dirección de avisos
       try { const s = await G.suscribir(g.publica); if (s.endpoint !== g.endpoint) cambios.suscripcion = s; } catch (e) { console.warn('avisos', e); }
     }
@@ -340,10 +344,11 @@ async function sincronizar() {
     const datos = await G.api('GET', `/${g.codigo}`, null, g);
     if (S.ajustes.grupo?.id !== g.id) return;
     S.sinRed = false;
-    await guardar({ ajustes: { grupoDatos: datos, grupo: { ...S.ajustes.grupo, enviado: JSON.stringify(totales), ...(cambios.suscripcion ? { endpoint: cambios.suscripcion.endpoint } : {}) } } });
+    await guardar({ ajustes: { grupoDatos: datos, grupo: { ...S.ajustes.grupo, enviado, ...(cambios.suscripcion ? { endpoint: cambios.suscripcion.endpoint } : {}) } } });
   } catch (e) {
     if (e.estado === 401 && S.ajustes.grupo?.id === g.id) { await olvidarGrupo(); avisar('Ya no estás en el grupo', { detalle: 'Tus registros siguen aquí.' }); } else { S.sinRed = true; if (!(e instanceof G.ErrorGrupo)) console.error(e); }
   } finally { sincronizando = false; }
+  if (repetir) { repetir = false; return sincronizar(); } // algo cambió mientras se enviaba
   if (S.pestana === 'grupo' && !hoja()) pintar();
 }
 async function olvidarGrupo() {
@@ -769,7 +774,7 @@ async function proteger() {
 }
 function revisarNoche() {
   const n = F.ahora().noche;
-  if (n !== S.hoy) { S.hoy = n; pintar(); }
+  if (n !== S.hoy) { S.hoy = n; pintar(); sincronizar(); }
 }
 async function arrancar() {
   try { await recargar(); } catch (e) {
@@ -783,7 +788,7 @@ async function arrancar() {
   serviceWorker(); proteger(); sincronizar();
   setInterval(revisarNoche, 30000);
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden) return;
+    if (document.hidden) { if (relojSinc) sincronizar(); return; } // que no se quede sin enviar al bloquear el móvil
     revisarNoche();
     if (!hoja()) { try { await recargar(); if (!hoja()) pintar(); sincronizar(); } catch (e) { console.error(e); } }
   });

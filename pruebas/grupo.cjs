@@ -10,8 +10,13 @@ const paso = (t) => console.log('ok  ', t), dormir = (ms) => new Promise((k) => 
 
 (async () => {
   const estado = fs.mkdtempSync(path.join(os.tmpdir(), 'grupo-'));
-  const wr = spawn(process.execPath, [path.join(M, 'wrangler/bin/wrangler.js'), 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', estado, '--var', 'ORIGEN:http://localhost:8098', '--var', `PUSH_PRUEBAS:${PUSH}`, '--var', 'ESPERA_PRUEBAS:1500'], { cwd: path.join(__dirname, '../servidor'), env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', HTTPS_PROXY: '', HTTP_PROXY: '', https_proxy: '', http_proxy: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let salida = ''; wr.stdout.on('data', (d) => { salida += d; }); wr.stderr.on('data', (d) => { salida += d; });
+  let wr, salida = '';
+  const encender = async (noche) => {
+    if (wr) { const f = new Promise((k) => wr.once('exit', k)); wr.kill(); await f; }
+    wr = spawn(process.execPath, [path.join(M, 'wrangler/bin/wrangler.js'), 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', estado, '--var', 'ORIGEN:http://localhost:8098', '--var', `PUSH_PRUEBAS:${PUSH}`, '--var', `NOCHE_PRUEBAS:${noche}`, '--var', 'ESPERA_PRUEBAS:1500'], { cwd: path.join(__dirname, '../servidor'), env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', HTTPS_PROXY: '', HTTP_PROXY: '', https_proxy: '', http_proxy: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    wr.stdout.on('data', (d) => { salida += d; }); wr.stderr.on('data', (d) => { salida += d; });
+    for (let i = 0; ; i++) { try { if ((await fetch(API)).ok) break; } catch { /* arrancando */ } if (i > 60) throw new Error(`wrangler no arranca\n${salida}`); await dormir(500); }
+  };
   // Receptor que hace de Apple: comprueba la firma VAPID y descifra como lo haría el móvil.
   const moviles = {}, recibidos = []; let estadoPush = 201;
   const crearMovil = (n) => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); moviles[n] = { e, auth }; return { endpoint: `${PUSH}/${n}`, p256dh: e.getPublicKey('base64url'), auth: auth.toString('base64url') }; };
@@ -28,7 +33,7 @@ const paso = (t) => console.log('ok  ', t), dormir = (ms) => new Promise((k) => 
   let nav;
   const fin = async (c) => { await nav?.close(); wr.kill(); buzon.close(); web.closeAllConnections(); web.close(); await dormir(300); fs.rmSync(estado, { recursive: true, force: true }); process.exit(c); };
   try {
-    for (let i = 0; ; i++) { try { if ((await fetch(API)).ok) break; } catch { /* arrancando */ } if (i > 60) throw new Error(`wrangler no arranca\n${salida}`); await dormir(500); }
+    await encender('2027-01-15');
 
     // --- API
     const api = async (m, r, c, g, origen = 'http://localhost:8098') => { const x = await fetch(API + '/grupos' + r, { method: m, headers: { origin: origen, 'content-type': 'application/json', ...(g ? { authorization: `Bearer ${g.id}.${g.clave}` } : {}) }, body: c && JSON.stringify(c) }); return { st: x.status, ...(await x.json()) }; };
@@ -75,9 +80,13 @@ const paso = (t) => console.log('ok  ', t), dormir = (ms) => new Promise((k) => 
     await t(p2, 'recibe', '[data-k="todas"]').tap(); await aviso(p2, 'Avisos activados');
     recibidos.length = 0; await p1.locator('#nav [data-k="barra"]').tap(); await t(p1, 'apuntar', '[data-id="jager"]').tap(); await dormir(300); await t(p1, 'apuntar', '[data-id="cubata"]').tap(); await p1.locator('#aviso button', { hasText: 'Deshacer' }).tap(); await dormir(2600);
     assert.deepEqual(recibidos.map((r) => [r.para, r.titulo, r.texto]), [['m2', 'Marta', 'Abre la noche con: Jägerbomb']]); paso('Marta apunta y a Luis le llega; lo deshecho no');
-    await p1.clock.setFixedTime(new Date('2027-01-16T12:00:00+01:00')); await p2.clock.setFixedTime(new Date('2027-01-16T12:00:00+01:00')); await p1.reload(); await dormir(1200); await p2.reload(); await p2.locator('#nav [data-k="grupo"]').tap(); await p2.locator('.podio li').first().filter({ hasText: 'Marta' }).locator('b', { hasText: '4' }).waitFor();
+    const deLuis = p2.locator('.podio li', { hasText: 'Marta' }).locator('b');
+    await p2.locator('#nav [data-k="grupo"]').tap(); await dormir(800); assert.equal(await deLuis.textContent(), '0'); // aún es de noche
+    await encender('2027-01-16'); // son más de las 6:00 y Marta no ha vuelto a abrir la app
+    await p2.clock.setFixedTime(new Date('2027-01-16T12:00:00+01:00')); await p2.reload(); await p2.locator('#nav [data-k="grupo"]').tap(); await p2.locator('.podio li').first().filter({ hasText: 'Marta' }).locator('b', { hasText: '4' }).waitFor();
     assert.match(await p2.locator('.podio .yo').textContent(), /Luis.*1 bebida/); if (cap) { await dormir(500); await p2.screenshot({ path: path.join(cap, 'g3.png'), fullPage: true }); await t(p2, 'clase', '[data-k="variedad"]').tap(); assert.match(await p2.locator('.podio li').first().textContent(), /Marta3 distintas/); }
-    await p2.setViewportSize({ width: 320, height: 568 }); assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); paso('ranking al cerrar la noche');
+    await p2.setViewportSize({ width: 320, height: 568 }); assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); paso('a las 6:00 entra la noche en el ranking sin que nadie abra la app');
+    await p1.clock.setFixedTime(new Date('2027-01-16T12:00:00+01:00')); await p1.reload(); await dormir(1200);
     await c1.setOffline(true); await p1.locator('#nav [data-k="barra"]').tap(); recibidos.length = 0; await t(p1, 'apuntar', '[data-id="cana"]').tap(); await p1.waitForFunction(() => document.querySelector('.n-num').textContent === '1'); await p1.locator('#nav [data-k="grupo"]').tap(); await p1.locator('.pie-nota', { hasText: 'no hay conexión' }).waitFor(); await c1.setOffline(false); await dormir(2800); assert.equal(recibidos.length, 1); paso('sin red se apunta igual y el aviso sale al volver');
     await t(p1, 'quitar-miembro').tap(); await pie(p1, 'Quitar'); await aviso(p1, 'ya no está'); await p2.locator('#nav [data-k="grupo"]').tap(); await aviso(p2, 'Ya no estás en el grupo'); await t(p1, 'salir-grupo').tap(); await pie(p1, 'Salir'); await aviso(p1, 'Has salido'); await p1.locator('#nav [data-k="barra"]').tap(); assert.equal(await p1.locator('.n-num').textContent(), '1'); paso('quitar y salir sin perder registros');
     assert.deepEqual(errores.filter((e) => !/ERR_INTERNET_DISCONNECTED|status of (401|404|409)/.test(e)), []); paso('sin errores');
