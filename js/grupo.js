@@ -1,4 +1,5 @@
-// Lo único que sale del móvil, y solo si entras en un grupo: apodo, totales y, si lo dejas activo, qué acabas de apuntar.
+// Lo único que sale del móvil, y solo si entras en un grupo: apodo, totales y, si lo dejas activo,
+// qué acabas de apuntar y qué bebes y gastas en total.
 import { SERVIDOR } from './config.js';
 import { temporada } from './fechas.js';
 
@@ -51,7 +52,7 @@ export function clasificar(miembros, clase, ayer) {
   const tramo = (f) => (clase === 'mes' ? f.slice(0, 7) : temporada(f));
   const l = miembros.map((m) => {
     const t = m.totales, vale = t && tramo(t.hasta) === tramo(ayer);
-    return { id: m.id, apodo: m.apodo, valor: vale ? t[clase] : 0, hasta: t?.hasta || null, atrasado: !t || t.hasta < ayer };
+    return { id: m.id, apodo: m.apodo, valor: vale ? t[clase] : 0, detalle: vale ? t.detalle?.[clase] || null : null, comparte: !!t?.detalle, hasta: t?.hasta || null, atrasado: !t || t.hasta < ayer };
   }).sort((a, b) => b.valor - a.valor || a.apodo.localeCompare(b.apodo, 'es'));
   l.forEach((x, i) => { x.puesto = i && l[i - 1].valor === x.valor ? l[i - 1].puesto : i + 1; });
   return l;

@@ -91,6 +91,14 @@ test('totales del grupo: sin la noche en curso, y la racha en días seguidos beb
   assert.deepEqual(C.totalesGrupo(regs, '2027-03-05'), { hasta: '2027-03-04', mes: 2, anio: 13, sitios: 1, variedad: 2, racha: 2 });
   assert.equal(C.totalesGrupo([], '2027-03-05').racha, 0);
 });
+test('detalle para el grupo: qué y cuánto del mes y de la temporada, sin sitios, gente ni la noche en curso', () => {
+  const regs = [r('2026-12-27', { cantidad: 2, precio: 300, sitio: 'Bar', gente: ['Ana'] }), r('2027-01-02', { bebida: 'vino', precio: null }), r('2027-01-02', { precio: 250 }), r('2027-01-05', { cantidad: 9, precio: 100 })];
+  const d = C.detalleGrupo(regs, '2027-01-05', (id) => id.toUpperCase());
+  assert.deepEqual(d, { mes: { gasto: 250, sinPrecio: 1, bebidas: [['CANA', 1], ['VINO', 1]] }, anio: { gasto: 850, sinPrecio: 1, bebidas: [['CANA', 3], ['VINO', 1]] } });
+  assert.ok(!/Bar|Ana/.test(JSON.stringify(d)));
+  const muchas = C.detalleGrupo(Array.from({ length: 15 }, (_, i) => r('2027-01-02', { bebida: `b${i}` })), '2027-01-05', (x) => x).mes.bebidas;
+  assert.equal(muchas.length, 12); assert.deepEqual(muchas.at(-1), ['Otras', 4]);
+});
 test('servidor: la noche en curso no se enseña hasta las 6:00 de Madrid', async () => {
   const { nocheEnCurso: n, visibles } = await import('../servidor/src/noche.js');
   assert.deepEqual(['2026-12-27T04:59:00Z', '2026-12-27T05:00:00Z', '2027-01-01T00:30:00Z', '2027-07-10T03:59:00Z', '2027-07-10T04:00:00Z'].map((x) => n(Date.parse(x))), ['2026-12-26', '2026-12-27', '2026-12-31', '2027-07-09', '2027-07-10']);

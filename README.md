@@ -2,7 +2,7 @@
 
 Libreta de barra: una app web instalable, en español y para el móvil, que apunta lo que bebes con un toque. Funciona sin conexión.
 
-**Los registros no están aquí.** Se guardan solo en el móvil (IndexedDB). La app no se conecta a ningún sitio salvo que entres en un grupo; entonces se envían tu apodo, tus totales y, si lo activas, lo que acabas de apuntar.
+**Los registros no están aquí.** Se guardan solo en el móvil (IndexedDB). La app no se conecta a ningún sitio salvo que entres en un grupo; entonces se envían tu apodo, tus totales y, si lo activas, qué bebes, cuánto gastas y lo que acabas de apuntar.
 
 ## Cómo está hecha
 

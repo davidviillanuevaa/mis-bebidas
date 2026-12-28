@@ -65,6 +65,18 @@ export function totalesGrupo(regs, hoy) {
   };
 }
 
+// Qué y cuánto, para quien elige enseñarlo al grupo: solo nombres, cantidades y gasto. Ni sitios, ni gente, ni horas.
+const MAX_DETALLE = 12;
+export function detalleGrupo(regs, hoy, nombre) {
+  const hasta = sumarDias(hoy, -1), r = entre(regs, hasta < INICIO ? INICIO : inicioTemporada(hasta), hasta);
+  const resumir = (l) => {
+    const t = totales(l), b = ranking(l, 'bebida').map((x) => [nombre(x.clave), x.unidades]);
+    const resto = b.length > MAX_DETALLE ? b.splice(MAX_DETALLE - 1).reduce((s, x) => s + x[1], 0) : 0;
+    return { gasto: Math.round(t.centimos), sinPrecio: t.sinPrecio, bebidas: resto ? [...b, ['Otras', resto]] : b };
+  };
+  return { mes: resumir(r.filter((x) => x.noche.slice(0, 7) === hasta.slice(0, 7))), anio: resumir(r) };
+}
+
 export function estadoLimite(usado, limite) {
   if (!limite) return null;
   const nivel = usado > limite ? 'pasado' : usado >= limite ? 'tope' : usado >= limite * 0.75 ? 'cerca' : 'bien';
