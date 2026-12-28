@@ -1,4 +1,5 @@
-// Servidor de los grupos. Guarda SOLO: nombre del grupo, apodos, totales y la dirección de notificaciones.
+// Servidor de los grupos. Guarda SOLO: nombre del grupo, apodos, totales
+// (con qué bebe y cuánto gasta quien elige enseñarlo) y la dirección de notificaciones.
 // Lo que alguien acaba de apuntar pasa por aquí para avisar y se borra al enviarlo.
 import { DurableObject } from 'cloudflare:workers';
 import { crearClaves, enviar, endpointValido, b64 } from './push.js';
@@ -10,7 +11,7 @@ const ESPERA = 10_000; // margen para "Deshacer" antes de avisar
 
 class Fallo extends Error { constructor(estado, msg) { super(msg); this.estado = estado; } }
 const texto = (v, max, que) => {
-  const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202f\u2066-\u2069]/g, '').trim().replace(/\s+/g, ' ') : '';
+  const t = limpio(v).replace(/\s+/g, ' ');
   if (!t || t.length > max) throw new Fallo(400, `${que}: escribe entre 1 y ${max} caracteres.`);
   return t;
 };
@@ -22,9 +23,14 @@ const nuevoCodigo = () => {
   return c;
 };
 const num = (v) => (Number.isInteger(v) && v >= 0 && v <= 99999 ? v : 0);
+const limpio = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202f\u2066-\u2069]/g, '').trim() : '');
+const leerDetalle = (d) => ({
+  gasto: Number.isInteger(d?.gasto) && d.gasto >= 0 && d.gasto <= 99_999_999 ? d.gasto : 0, sinPrecio: num(d?.sinPrecio),
+  bebidas: (Array.isArray(d?.bebidas) ? d.bebidas : []).slice(0, 12).map((x) => [limpio(x?.[0]).slice(0, 24) || '¿?', num(x?.[1])]),
+});
 const leerTotales = (t) => {
   if (!t || !/^\d{4}-\d\d-\d\d$/.test(t.hasta)) throw new Fallo(400, 'Totales no válidos.');
-  return { hasta: t.hasta, mes: num(t.mes), anio: num(t.anio), sitios: num(t.sitios), variedad: num(t.variedad), racha: num(t.racha) };
+  return { hasta: t.hasta, mes: num(t.mes), anio: num(t.anio), sitios: num(t.sitios), variedad: num(t.variedad), racha: num(t.racha), ...(t.detalle && typeof t.detalle === 'object' ? { detalle: { mes: leerDetalle(t.detalle.mes), anio: leerDetalle(t.detalle.anio) } } : {}) };
 };
 
 export default {
